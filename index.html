@@ -216,12 +216,14 @@
         <ul>
           <li id="menu-userinfo">ユーザー情報</li>
           <li id="menu-activity">アクティビティ</li>
+          <li id="menu-course">コース</li>
           <li id="menu-test">テスト</li>
           <li id="menu-history">過去の成績</li>
           <li id="menu-mywordlist">マイ単語リスト</li>
           <li id="menu-audio">音声コンテンツ</li>
           <li id="menu-studylog">学習の記録</li>
           <li id="menu-adactivity" class="hidden">アクティビティ管理</li>
+          <li id="menu-adcourse" class="hidden">コース管理</li>
           <li id="menu-japaneses" class="hidden">国語 問題管理</li>
           <li id="menu-socials" class="hidden">社会 問題管理</li>
           <li id="menu-sciences" class="hidden">理科 問題管理</li>
@@ -364,8 +366,10 @@ document.addEventListener("click", async (e) => {
       "user011004": { password: "assalam", role: "user" },
       "user011005": { password: "assalam", role: "user" },
       "user011006": { password: "iloveakio", role: "user" },
-      "user011007": { password: "abcd", role: "user" },
-      "user011008": { password: "assalam", role: "user" }
+      "user011007": { password: "assalam", role: "user" }
+　　　"user011008": { password: "assalam", role: "user" }
+　　　"user011009": { password: "assalam", role: "user" }
+      "user011010": { password: "assalam", role: "user" }
     };
     let currentUser = null;
     // ===== セッションカウントダウン（既存仕様） =====
@@ -429,6 +433,7 @@ document.addEventListener("click", async (e) => {
         document.getElementById('menu-socials').classList.remove('hidden');
         document.getElementById('menu-sciences').classList.remove('hidden');
         document.getElementById('menu-japaneses').classList.remove('hidden');
+        document.getElementById('menu-adcourse').classList.remove('hidden');
       } else {
         document.getElementById('menu-create').classList.add('hidden');
         document.getElementById('menu-list').classList.add('hidden');
@@ -439,6 +444,7 @@ document.addEventListener("click", async (e) => {
         document.getElementById('menu-socials').classList.add('hidden');
         document.getElementById('menu-sciences').classList.add('hidden');
         document.getElementById('menu-japaneses').classList.add('hidden');
+        document.getElementById('menu-adcourse').classList.add('hidden');
 
       }
       // start session countdown
@@ -482,6 +488,5524 @@ document.getElementById('menu-mywordlist').addEventListener('click', ()=> {
 document.getElementById('menu-adactivity').addEventListener('click', () => {
     renderActivityAdmin();
 });
+document.getElementById('menu-adcourse').addEventListener('click', () => {
+    if (!testActive && currentUser?.role === 'admin') {
+        renderCourseAdminHome();
+    }
+});
+
+
+// ==========================================
+// コース管理機能
+// ==========================================
+
+// ===== HTMLエスケープ処理 =====
+function escapeCourseHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[char]);
+}
+
+
+// ==========================================
+// ① コース管理トップ画面
+// ==========================================
+async function renderCourseAdminHome() {
+    // 管理者権限確認
+    if (currentUser?.role !== 'admin') {
+        return;
+    }
+    const content = document.getElementById('content');
+    content.innerHTML = `
+        <div class="card">
+            <h2>コース管理</h2>
+            <p style="color:#666;">
+                コースの作成・編集・生徒への割り当てを行います。
+            </p>
+            <button id="btn-create-course"
+                style="
+                    background:#2c3e50;
+                    color:white;
+                    border:none;
+                    border-radius:6px;
+                    padding:10px 18px;
+                    cursor:pointer;
+                ">
+                ＋ 新規コース作成
+            </button>
+        </div>
+        <div class="card">
+            <h3>登録済みコース</h3>
+            <div id="admin-course-list">
+                読み込み中...
+            </div>
+        </div>
+    `;
+
+    document.getElementById('btn-create-course')
+        .addEventListener('click', renderCourseCreateForm);
+    await loadAdminCourseList();
+}
+
+
+// ==========================================
+// ② 登録済みコース一覧の読み込み
+// ==========================================
+async function loadAdminCourseList() {
+    if (currentUser?.role !== 'admin') {
+        return;
+    }
+    const list = document.getElementById('admin-course-list');
+    if (!list) return;
+    try {
+        const snapshot = await getDocs(
+            collection(db, 'courses')
+        );
+        // 読み込み中に別画面へ移動した場合
+        if (!list.isConnected) return;
+        if (snapshot.empty) {
+            list.innerHTML = `
+                <p style="color:#888;">
+                    登録されているコースはありません。
+                </p>
+            `;
+            return;
+        }
+        list.innerHTML = `
+            <p style="color:#666;">
+                登録コース数：${snapshot.size}件
+            </p>
+        `;
+
+        snapshot.forEach(courseDoc => {
+            const course = courseDoc.data();
+            const card = document.createElement('div');
+            card.className = 'card';
+            card.style.border = '1px solid #ddd';
+            card.style.marginTop = '12px';
+            card.style.padding = '18px';
+            card.innerHTML = `
+
+                <h3 style="color:#2c3e50;">
+
+                    ${escapeCourseHtml(course.name)}
+
+                    ${course.shortName
+                        ? `（${escapeCourseHtml(course.shortName)}）`
+                        : ''}
+
+                </h3>
+
+                <p style="white-space:pre-wrap;">${escapeCourseHtml(course.description)}</p>
+
+                <p>
+                    <strong>学習目標：</strong>
+                    ${escapeCourseHtml(course.goal || '未設定')}
+                </p>
+                <p>
+                    <strong>予定レッスン数：</strong>
+                    ${escapeCourseHtml(course.plannedLessons || '未設定')}
+                </p>
+                <hr style="
+                    border:none;
+                    border-top:1px solid #ddd;
+                    margin:15px 0;
+                ">
+                <div style="
+                    display:flex;
+                    flex-wrap:wrap;
+                    gap:8px;
+                ">
+                    <button
+    class="btn-manage-lessons"
+    style="
+        background:#2c3e50;
+        color:white;
+        border:none;
+        border-radius:6px;
+        padding:8px 16px;
+        cursor:pointer;
+    "
+>
+    レッスン管理</button>
+<button
+    class="btn-manage-assignments"
+    style="
+        background:#2c3e50;
+        color:white;
+        border:none;
+        border-radius:6px;
+        padding:8px 16px;
+        cursor:pointer;
+    "
+>
+    生徒割り当て</button>
+                    
+<button disabled>進捗確認</button>
+<button
+    class="btn-edit-course"
+    style="
+        background:#2c3e50;
+        color:white;
+        border:none;
+        border-radius:6px;
+        padding:8px 16px;
+        cursor:pointer;
+    "
+>
+    編集
+</button>
+
+<button
+    class="btn-delete-course"
+    style="
+        background:#dc3545;
+        color:white;
+        border:none;
+        border-radius:6px;
+        padding:8px 16px;
+        cursor:pointer;
+    "
+>
+    削除
+</button>
+                </div>
+
+            `;
+// ===== レッスン管理ボタン =====
+card.querySelector('.btn-manage-lessons')
+    .addEventListener('click', () => {
+        renderLessonAdminHome(courseDoc.id);
+    });
+// ===== 生徒割り当てボタン =====
+card.querySelector('.btn-manage-assignments')
+    .addEventListener('click', () => {
+        renderCourseAssignmentAdmin(
+            courseDoc.id
+        );
+    });
+// ===== コース編集ボタン =====
+card.querySelector('.btn-edit-course')
+    .addEventListener('click', () => {
+        renderCourseEditForm(courseDoc.id);
+    });
+
+// ===== コース削除ボタン =====
+card.querySelector('.btn-delete-course')
+    .addEventListener('click', () => {
+        deleteCourse(courseDoc.id, course.name);
+    });
+
+list.appendChild(card);
+        });
+    } catch (error) {
+        console.error('コース一覧取得エラー:', error);
+        list.textContent =
+            'コースの読み込みに失敗しました：' + error.message;
+    }
+}
+
+
+// ==========================================
+// ③ 新規コース作成フォーム
+// ==========================================
+function renderCourseCreateForm() {
+    if (currentUser?.role !== 'admin') {
+        return;
+    }
+    const content = document.getElementById('content');
+    content.innerHTML = `
+
+        <div class="card">
+
+            <h2>新規コース作成</h2>
+
+            <p style="color:#666;">
+                作成するコースの基本情報を入力してください。
+            </p>
+
+            <form id="course-create-form">
+
+                <div style="margin-bottom:18px;">
+
+                    <label>
+                        <strong>コース名（必須）</strong>
+                    </label>
+
+                    <input
+                        type="text"
+                        id="course-name"
+                        placeholder="例：Mile Reading"
+                        required
+                        style="
+                            display:block;
+                            width:100%;
+                            box-sizing:border-box;
+                            padding:10px;
+                            margin-top:6px;
+                        "
+                    >
+
+                </div>
+
+
+                <div style="margin-bottom:18px;">
+
+                    <label>
+                        <strong>コース略称</strong>
+                    </label>
+
+                    <input
+                        type="text"
+                        id="course-short-name"
+                        placeholder="例：MR"
+                        style="
+                            display:block;
+                            width:100%;
+                            box-sizing:border-box;
+                            padding:10px;
+                            margin-top:6px;
+                        "
+                    >
+
+                </div>
+
+
+                <div style="margin-bottom:18px;">
+
+                    <label>
+                        <strong>コース説明</strong>
+                    </label>
+
+                    <textarea
+                        id="course-description"
+                        rows="5"
+                        placeholder="コースの内容や学習方法を入力"
+                        style="
+                            display:block;
+                            width:100%;
+                            box-sizing:border-box;
+                            padding:10px;
+                            margin-top:6px;
+                            resize:vertical;
+                        "
+                    ></textarea>
+
+                </div>
+
+
+                <div style="margin-bottom:18px;">
+
+                    <label>
+                        <strong>学習目標</strong>
+                    </label>
+
+                    <input
+                        type="text"
+                        id="course-goal"
+                        placeholder="例：英文10万語読破"
+                        style="
+                            display:block;
+                            width:100%;
+                            box-sizing:border-box;
+                            padding:10px;
+                            margin-top:6px;
+                        "
+                    >
+
+                </div>
+
+
+                <div style="margin-bottom:18px;">
+
+                    <label>
+                        <strong>予定レッスン数</strong>
+                    </label>
+
+                    <input
+                        type="number"
+                        id="course-planned-lessons"
+                        min="1"
+                        step="1"
+                        placeholder="例：100"
+                        style="
+                            display:block;
+                            width:100%;
+                            box-sizing:border-box;
+                            padding:10px;
+                            margin-top:6px;
+                        "
+                    >
+
+                    <p style="font-size:12px;color:#888;">
+                        後からレッスンを追加・削除できます。
+                    </p>
+
+                </div>
+
+
+                <div style="
+                    display:flex;
+                    flex-wrap:wrap;
+                    gap:10px;
+                ">
+
+                    <button
+                        type="submit"
+                        id="btn-save-course"
+                        style="
+                            background:#2c3e50;
+                            color:white;
+                            border:none;
+                            border-radius:6px;
+                            padding:10px 20px;
+                            cursor:pointer;
+                        "
+                    >
+                        コースを作成
+                    </button>
+
+                    <button
+                        type="button"
+                        id="btn-cancel-course"
+                    >
+                        戻る
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    `;
+
+    document.getElementById('course-create-form')
+        .addEventListener('submit', saveNewCourse);
+
+    document.getElementById('btn-cancel-course')
+        .addEventListener('click', renderCourseAdminHome);
+
+}
+
+
+// ==========================================
+// ④ 新規コースをFirestoreに保存
+// ==========================================
+async function saveNewCourse(event) {
+    event.preventDefault();
+    if (currentUser?.role !== 'admin') {
+        alert('管理者権限が必要です。');
+        return;
+    }
+    const name = document
+        .getElementById('course-name').value.trim();
+    const shortName = document
+        .getElementById('course-short-name').value.trim();
+    const description = document
+        .getElementById('course-description').value.trim();
+    const goal = document
+        .getElementById('course-goal').value.trim();
+    const plannedLessonsInput = document
+        .getElementById('course-planned-lessons').value;
+    const plannedLessons = plannedLessonsInput
+        ? Number(plannedLessonsInput)
+        : null;
+
+    if (!name) {
+        alert('コース名を入力してください。');
+        return;
+    }
+    if (
+        plannedLessons !== null &&
+        (!Number.isInteger(plannedLessons) || plannedLessons < 1)
+    ) {
+        alert('予定レッスン数は1以上の整数を入力してください。');
+        return;
+    }
+
+    const saveButton = document.getElementById('btn-save-course');
+    const cancelButton = document.getElementById('btn-cancel-course');
+
+    saveButton.disabled = true;
+    cancelButton.disabled = true;
+    saveButton.textContent = '保存中...';
+
+    const courseData = {
+
+        name: name,
+        shortName: shortName,
+        description: description,
+        goal: goal,
+        plannedLessons: plannedLessons,
+        passRate: 90,
+        createdBy: currentUser.id,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+    };
+
+    try {
+
+        await addDoc(
+            collection(db, 'courses'),
+            courseData
+        );
+        if (
+            saveButton.isConnected &&
+            currentUser?.role === 'admin'
+        ) {
+            alert('コースを作成しました！');
+            await renderCourseAdminHome();
+        }
+
+    } catch (error) {
+        console.error('コース保存エラー:', error);
+        alert(
+            'コースの作成に失敗しました：' + error.message
+        );
+
+    } finally {
+
+        saveButton.disabled = false;
+        cancelButton.disabled = false;
+        saveButton.textContent = 'コースを作成';
+
+    }
+
+}
+
+
+// ==========================================
+// ⑤ コース編集画面
+// ==========================================
+async function renderCourseEditForm(courseId) {
+    if (currentUser?.role !== 'admin') {
+        return;
+    }
+
+    const content = document.getElementById('content');
+    content.innerHTML = `
+        <div class="card" id="course-edit-loading">
+            <h2>コース編集</h2>
+            <p>コース情報を読み込み中...</p>
+        </div>
+    `;
+
+    const loading = document.getElementById('course-edit-loading');
+
+    try {
+
+        const courseRef = doc(db, 'courses', courseId);
+        const courseSnap = await getDoc(courseRef);
+
+        // 読み込み中に別画面へ移動した場合
+        if (!loading.isConnected ||
+            currentUser?.role !== 'admin') {
+            return;
+        }
+
+        if (!courseSnap.exists()) {
+
+            alert('コースが見つかりませんでした。');
+
+            renderCourseAdminHome();
+
+            return;
+
+        }
+
+        const course = courseSnap.data();
+
+        content.innerHTML = `
+
+            <div class="card">
+
+                <h2>コース編集</h2>
+
+                <p style="color:#666;">
+                    登録済みのコース情報を編集します。
+                </p>
+
+                <form id="course-edit-form">
+
+                    <div style="margin-bottom:18px;">
+
+                        <label for="edit-course-name">
+                            <strong>コース名（必須）</strong>
+                        </label>
+
+                        <input
+                            type="text"
+                            id="edit-course-name"
+                            required
+                            style="
+                                display:block;
+                                width:100%;
+                                box-sizing:border-box;
+                                padding:10px;
+                                margin-top:6px;
+                            "
+                        >
+
+                    </div>
+
+
+                    <div style="margin-bottom:18px;">
+
+                        <label for="edit-course-short-name">
+                            <strong>コース略称</strong>
+                        </label>
+
+                        <input
+                            type="text"
+                            id="edit-course-short-name"
+                            style="
+                                display:block;
+                                width:100%;
+                                box-sizing:border-box;
+                                padding:10px;
+                                margin-top:6px;
+                            "
+                        >
+
+                    </div>
+
+
+                    <div style="margin-bottom:18px;">
+
+                        <label for="edit-course-description">
+                            <strong>コース説明</strong>
+                        </label>
+
+                        <textarea
+                            id="edit-course-description"
+                            rows="8"
+                            style="
+                                display:block;
+                                width:100%;
+                                box-sizing:border-box;
+                                padding:10px;
+                                margin-top:6px;
+                                resize:vertical;
+                            "
+                        ></textarea>
+
+                        <p style="font-size:12px;color:#888;">
+                            入力した改行は生徒側にも反映されます。
+                        </p>
+
+                    </div>
+
+
+                    <div style="margin-bottom:18px;">
+
+                        <label for="edit-course-goal">
+                            <strong>学習目標</strong>
+                        </label>
+
+                        <input
+                            type="text"
+                            id="edit-course-goal"
+                            style="
+                                display:block;
+                                width:100%;
+                                box-sizing:border-box;
+                                padding:10px;
+                                margin-top:6px;
+                            "
+                        >
+
+                    </div>
+
+
+                    <div style="margin-bottom:18px;">
+
+                        <label for="edit-course-planned-lessons">
+                            <strong>予定レッスン数</strong>
+                        </label>
+
+                        <input
+                            type="number"
+                            id="edit-course-planned-lessons"
+                            min="1"
+                            step="1"
+                            style="
+                                display:block;
+                                width:100%;
+                                box-sizing:border-box;
+                                padding:10px;
+                                margin-top:6px;
+                            "
+                        >
+
+                        <p style="font-size:12px;color:#888;">
+                            予定数を変更しても、
+                            登録済みのレッスンは削除されません。
+                        </p>
+
+                    </div>
+
+
+                    <div style="
+                        background:#f5f5f5;
+                        color:#333;
+                        padding:12px;
+                        border-radius:6px;
+                        margin-bottom:20px;
+                    ">
+
+                        <strong>確認テスト合格基準：</strong>
+                        90%以上
+
+                        <p style="
+                            font-size:12px;
+                            color:#888;
+                            margin:5px 0 0;
+                        ">
+                            合格基準は全コース共通です。
+                        </p>
+
+                    </div>
+
+
+                    <div style="
+                        display:flex;
+                        flex-wrap:wrap;
+                        gap:10px;
+                    ">
+
+                        <button
+                            type="submit"
+                            id="btn-update-course"
+                            style="
+                                background:#2c3e50;
+                                color:white;
+                                border:none;
+                                border-radius:6px;
+                                padding:10px 20px;
+                                cursor:pointer;
+                            "
+                        >
+                            変更を保存
+                        </button>
+
+                        <button
+                            type="button"
+                            id="btn-cancel-course-edit"
+                        >
+                            戻る
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+        `;
+
+
+        // ===== 登録済み情報を入力欄に反映 =====
+
+        document.getElementById('edit-course-name').value =
+            course.name ?? '';
+
+        document.getElementById('edit-course-short-name').value =
+            course.shortName ?? '';
+
+        document.getElementById('edit-course-description').value =
+            course.description ?? '';
+
+        document.getElementById('edit-course-goal').value =
+            course.goal ?? '';
+
+        document.getElementById('edit-course-planned-lessons').value =
+            course.plannedLessons ?? '';
+
+
+        // ===== 保存ボタン =====
+
+        document.getElementById('course-edit-form')
+            .addEventListener('submit', event => {
+                updateCourse(event, courseId);
+            });
+
+
+        // ===== 戻るボタン =====
+
+        document.getElementById('btn-cancel-course-edit')
+            .addEventListener('click', renderCourseAdminHome);
+
+
+    } catch (error) {
+
+        console.error('コース情報取得エラー:', error);
+
+        if (loading.isConnected) {
+
+            loading.textContent =
+                'コース情報の取得に失敗しました：' + error.message;
+
+        }
+
+    }
+
+}
+
+
+// ==========================================
+// ⑥ コース情報の更新
+// ==========================================
+async function updateCourse(event, courseId) {
+    event.preventDefault();
+    if (currentUser?.role !== 'admin') {
+        alert('管理者権限が必要です。');
+        return;
+    }
+
+    // ===== 入力内容の取得 =====
+
+    const name = document
+        .getElementById('edit-course-name').value.trim();
+    const shortName = document
+        .getElementById('edit-course-short-name').value.trim();
+    const description = document
+        .getElementById('edit-course-description').value.trim();
+    const goal = document
+        .getElementById('edit-course-goal').value.trim();
+    const plannedLessonsInput = document
+        .getElementById('edit-course-planned-lessons').value;
+    const plannedLessons = plannedLessonsInput
+        ? Number(plannedLessonsInput)
+        : null;
+
+
+    // ===== 入力チェック =====
+
+    if (!name) {
+        alert('コース名を入力してください。');
+        return;
+    }
+    if (
+        plannedLessons !== null &&
+        (!Number.isInteger(plannedLessons) || plannedLessons < 1)
+    ) {
+
+        alert('予定レッスン数は1以上の整数を入力してください。');
+
+        return;
+
+    }
+
+
+    // ===== ボタンの二重押し防止 =====
+
+    const saveButton =
+        document.getElementById('btn-update-course');
+
+    const cancelButton =
+        document.getElementById('btn-cancel-course-edit');
+
+    saveButton.disabled = true;
+    cancelButton.disabled = true;
+    saveButton.textContent = '保存中...';
+
+
+    // ===== 更新データ =====
+
+    const updateData = {
+
+        name: name,
+
+        shortName: shortName,
+
+        description: description,
+
+        goal: goal,
+
+        plannedLessons: plannedLessons,
+
+        updatedAt: serverTimestamp()
+
+    };
+
+
+    // ===== Firestoreに保存 =====
+
+    try {
+
+        const courseRef = doc(db, 'courses', courseId);
+
+        await updateDoc(courseRef, updateData);
+
+        if (
+            saveButton.isConnected &&
+            currentUser?.role === 'admin'
+        ) {
+
+            alert('コース情報を更新しました！');
+
+            await renderCourseAdminHome();
+
+        }
+
+    } catch (error) {
+
+        console.error('コース更新エラー:', error);
+
+        alert(
+            'コースの更新に失敗しました：' + error.message
+        );
+
+    } finally {
+
+        saveButton.disabled = false;
+        cancelButton.disabled = false;
+        saveButton.textContent = '変更を保存';
+
+    }
+
+}
+
+// ==========================================
+// ⑦ コース削除
+// ==========================================
+
+const deletingCourseIds = new Set();
+
+async function deleteCourse(courseId, courseName) {
+
+    // ===== 管理者権限確認 =====
+
+    if (currentUser?.role !== 'admin') {
+        alert('管理者権限が必要です。');
+        return;
+    }
+
+    // ===== 二重実行防止 =====
+
+    if (deletingCourseIds.has(courseId)) {
+        return;
+    }
+
+    // ===== 削除確認 =====
+
+    const confirmed = confirm(
+        '「' + courseName + '」を本当に削除しますか？\n\n' +
+        '削除したコースは元に戻せません。'
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    const currentList =
+        document.getElementById('admin-course-list');
+
+    deletingCourseIds.add(courseId);
+
+    try {
+
+        // ===== 関連データの確認 =====
+
+        const relatedCollections = [
+            {
+                name: 'lessons',
+                label: '登録済みレッスン'
+            },
+            {
+                name: 'courseAssignments',
+                label: '生徒への割り当て'
+            },
+            {
+                name: 'lessonProgress',
+                label: '学習進捗'
+            },
+            {
+                name: 'lessonAttempts',
+                label: '確認テスト受験履歴'
+            }
+        ];
+
+        for (const item of relatedCollections) {
+
+            const snapshot = await getDocs(
+                query(
+                    collection(db, item.name),
+                    where('courseId', '==', courseId),
+                    limit(1)
+                )
+            );
+
+            if (!snapshot.empty) {
+
+                alert(
+                    'このコースは削除できません。\n\n' +
+                    '理由：' + item.label + 'が存在します。\n\n' +
+                    '学習データ保護のため、削除を中止しました。'
+                );
+
+                return;
+
+            }
+        }
+
+        // ===== 権限・画面の再確認 =====
+        if (
+            currentUser?.role !== 'admin' ||
+            !currentList?.isConnected
+        ) {
+            return;
+        }
+        // ===== Firestoreから削除 =====
+        await deleteDoc(
+            doc(db, 'courses', courseId)
+        );
+        // ===== 削除完了 =====
+        if (
+            currentList?.isConnected &&
+            currentUser?.role === 'admin'
+        ) {
+            alert('コースを削除しました。');
+            await renderCourseAdminHome();
+        }
+
+    } catch (error) {
+        console.error('コース削除エラー:', error);
+        alert(
+            'コースの削除に失敗しました。\n\n' +
+            'エラー内容：' + error.message
+        );
+
+    } finally {
+        deletingCourseIds.delete(courseId);
+    }
+
+}
+
+// ==========================================
+// レッスン管理機能
+// ==========================================
+
+// ==========================================
+// ⑧ レッスン管理トップ画面
+// ==========================================
+
+async function renderLessonAdminHome(courseId) {
+
+    if (currentUser?.role !== 'admin') {
+        return;
+    }
+
+    const content = document.getElementById('content');
+
+    content.innerHTML = `
+        <div class="card" id="lesson-admin-loading">
+            <h2>レッスン管理</h2>
+            <p>読み込み中...</p>
+        </div>
+    `;
+
+    const loading = document.getElementById(
+        'lesson-admin-loading'
+    );
+
+    try {
+
+        // ===== コース情報の取得 =====
+        const courseSnap = await getDoc(
+            doc(db, 'courses', courseId)
+        );
+
+        if (
+            !loading.isConnected ||
+            currentUser?.role !== 'admin'
+        ) {
+            return;
+        }
+
+        if (!courseSnap.exists()) {
+            alert('コースが見つかりませんでした。');
+            renderCourseAdminHome();
+            return;
+        }
+
+        const course = courseSnap.data();
+
+
+        // ===== レッスン情報の取得 =====
+        const lessonSnapshot = await getDocs(
+            query(
+                collection(db, 'lessons'),
+                where('courseId', '==', courseId)
+            )
+        );
+
+        if (
+            !loading.isConnected ||
+            currentUser?.role !== 'admin'
+        ) {
+            return;
+        }
+
+
+        // ===== レッスン番号順に並び替え =====
+        const lessons = lessonSnapshot.docs
+            .map(lessonDoc => ({
+                ...lessonDoc.data(),
+                id: lessonDoc.id
+            }))
+            .sort((a, b) =>
+                Number(a.lessonNumber) -
+                Number(b.lessonNumber)
+            );
+
+
+        // ===== レッスン数の集計 =====
+        const plannedLessons =
+            course.plannedLessons ?? null;
+
+        const registeredLessons = lessons.length;
+
+        const remainingLessons =
+            plannedLessons !== null
+                ? Math.max(
+                    0,
+                    plannedLessons - registeredLessons
+                )
+                : null;
+
+
+        // ===== 管理画面の表示 =====
+        content.innerHTML = `
+
+            <div class="card">
+
+                <button id="btn-back-course-admin">
+                    ← コース管理に戻る
+                </button>
+
+                <h2 style="color:#2c3e50;">
+                    ${escapeCourseHtml(course.name)}
+                    ${course.shortName
+                        ? `（${escapeCourseHtml(course.shortName)}）`
+                        : ''}
+                </h2>
+
+                <h3>レッスン管理</h3>
+
+                <div style="
+                    display:grid;
+                    grid-template-columns:repeat(3,minmax(0,1fr));
+                    gap:12px;
+                    margin:20px 0;
+                ">
+
+                    <div style="
+                        background:#f4f6f8;
+                        color:#2c3e50;
+                        padding:15px;
+                        border-radius:8px;
+                        text-align:center;
+                    ">
+                        <div>予定レッスン数</div>
+                        <h2>${escapeCourseHtml(plannedLessons ?? '未設定')}</h2>
+                    </div>
+
+                    <div style="
+                        background:#f4f6f8;
+                        color:#2c3e50;
+                        padding:15px;
+                        border-radius:8px;
+                        text-align:center;
+                    ">
+                        <div>登録済み</div>
+                        <h2>${registeredLessons}</h2>
+                    </div>
+
+                    <div style="
+                        background:#f4f6f8;
+                        color:#2c3e50;
+                        padding:15px;
+                        border-radius:8px;
+                        text-align:center;
+                    ">
+                        <div>未登録</div>
+                        <h2>${remainingLessons ?? '—'}</h2>
+                    </div>
+
+                </div>
+
+                <button
+                    id="btn-create-lesson"
+                    style="
+                        background:#2c3e50;
+                        color:white;
+                        border:none;
+                        border-radius:6px;
+                        padding:10px 18px;
+                        cursor:pointer;
+                    "
+                >
+                    ＋ 新規レッスン作成
+                </button>
+
+            </div>
+
+            <div class="card">
+
+                <h3>登録済みレッスン</h3>
+
+                <div id="admin-lesson-list"></div>
+
+            </div>
+
+        `;
+
+
+        // ===== コース管理に戻る =====
+        document.getElementById('btn-back-course-admin')
+            .addEventListener(
+                'click',
+                renderCourseAdminHome
+            );
+
+
+        // ===== 新規レッスン作成 =====
+        document.getElementById('btn-create-lesson')
+            .addEventListener('click', () => {
+                renderLessonCreateForm(courseId);
+            });
+
+
+        // ===== レッスン一覧 =====
+        const list = document.getElementById(
+            'admin-lesson-list'
+        );
+
+        if (lessons.length === 0) {
+
+            list.innerHTML = `
+                <p style="color:#888;">
+                    登録されているレッスンはありません。
+                </p>
+            `;
+
+            return;
+        }
+
+
+        lessons.forEach(lesson => {
+
+            const card = document.createElement('div');
+
+            card.className = 'card';
+
+            card.style.border = '1px solid #ddd';
+            card.style.marginTop = '12px';
+            card.style.padding = '18px';
+
+            card.innerHTML = `
+
+                <div style="
+                    font-size:14px;
+                    color:#666;
+                    font-weight:bold;
+                ">
+                    Lesson ${escapeCourseHtml(lesson.lessonNumber)}
+                </div>
+
+                <h3 style="color:#2c3e50;">
+                    ${escapeCourseHtml(lesson.title)}
+                </h3>
+                <div style="
+                 display:inline-block;
+    		 background:#eef2f6;
+    		 color:#2c3e50;
+    		 font-size:12px;
+    		 font-weight:bold;
+    		 padding:5px 10px;
+    		 border-radius:5px;
+    		 margin-bottom:8px;
+		">
+
+    ${lesson.lessonType === 'reading'
+        ? '文章読解タイプ'
+        : lesson.lessonType === 'exercise'
+            ? '問題演習タイプ'
+            : 'タイプ未設定'}
+</div>
+
+                <p style="white-space:pre-wrap;">
+                    ${escapeCourseHtml(lesson.description)}
+                </p>
+<div style="
+    background:#f4f6f8;
+    color:#2c3e50;
+    padding:12px;
+    border-radius:6px;
+    font-size:13px;
+    line-height:1.9;
+">
+
+    <div>
+        学習演習：
+        ${lesson.materials?.length > 0 &&
+            (lesson.lessonType === 'exercise' ||
+             (lesson.lessonType === 'reading' &&
+              lesson.practicePassage?.trim()))
+            ? `登録済み（${lesson.materials.length}問）`
+            : '未完成'}
+    </div>
+
+    <div>
+        確認テスト：
+        ${lesson.quizQuestions?.length > 0 &&
+            (lesson.lessonType === 'exercise' ||
+             (lesson.lessonType === 'reading' &&
+              lesson.quizPassage?.trim()))
+            ? `登録済み（${lesson.quizQuestions.length}問）`
+            : '未完成'}
+    </div>
+
+</div>
+
+                <hr style="
+                    border:none;
+                    border-top:1px solid #ddd;
+                    margin:15px 0;
+                ">
+
+                <div style="
+                    display:flex;
+                    flex-wrap:wrap;
+                    gap:8px;
+                ">
+
+                    <button
+    			class="btn-manage-materials"
+   		 ${['reading', 'exercise'].includes(lesson.lessonType)
+      		  ? ''
+      		  : 'disabled'}
+   		 style="
+    			    background:#2c3e50;
+     			   color:white;
+     			   border:none;
+     		   border-radius:6px;
+     			   padding:8px 16px;
+     		   cursor:pointer;
+  			  "
+			>
+   		 教材管理
+		</button>
+
+<button
+    class="btn-manage-quiz"
+    ${['reading', 'exercise'].includes(lesson.lessonType)
+        ? ''
+        : 'disabled'}
+    style="
+        background:#2c3e50;
+        color:white;
+        border:none;
+        border-radius:6px;
+        padding:8px 16px;
+        cursor:pointer;
+    "
+>
+    確認テスト管理
+</button>
+
+                    <button
+                        class="btn-edit-lesson"
+                        style="
+                            background:#2c3e50;
+                            color:white;
+                            border:none;
+                            border-radius:6px;
+                            padding:8px 16px;
+                            cursor:pointer;
+                        "
+                    >
+                        編集
+                    </button>
+
+                    <button
+                        class="btn-delete-lesson"
+                        style="
+                            background:#dc3545;
+                            color:white;
+                            border:none;
+                            border-radius:6px;
+                            padding:8px 16px;
+                            cursor:pointer;
+                        "
+                    >
+                        削除
+                    </button>
+
+                </div>
+
+            `;
+
+// ===== 教材管理ボタン =====
+
+card.querySelector('.btn-manage-materials')
+    .addEventListener('click', () => {
+
+        renderLessonContentAdmin(
+            courseId,
+            lesson.id,
+            'practice'
+        );
+
+    });
+
+
+// ===== 確認テスト管理ボタン =====
+
+card.querySelector('.btn-manage-quiz')
+    .addEventListener('click', () => {
+
+        renderLessonContentAdmin(
+            courseId,
+            lesson.id,
+            'quiz'
+        );
+
+    });
+
+// ===== 編集ボタン =====
+            card.querySelector('.btn-edit-lesson')
+                .addEventListener('click', () => {
+                    renderLessonEditForm(
+                        courseId,
+                        lesson.id
+                    );
+                });
+
+
+// ===== 削除ボタン =====
+            card.querySelector('.btn-delete-lesson')
+                .addEventListener('click', () => {
+                    deleteCourseLesson(
+                        courseId,
+                        lesson.id,
+                        lesson.lessonNumber,
+                        lesson.title
+                    );
+                });
+
+            list.appendChild(card);
+
+        });
+    } catch (error) {
+        console.error('レッスン一覧取得エラー:', error);
+        if (loading.isConnected) {
+            loading.textContent =
+                '読み込みに失敗しました：' + error.message;
+        }
+
+    }
+
+}
+
+
+// ==========================================
+// ⑨ 新規レッスン作成画面
+// ==========================================
+
+async function renderLessonCreateForm(courseId) {
+
+    await renderCourseLessonForm(courseId, null);
+
+}
+
+
+// ==========================================
+// ⑩ レッスン編集画面
+// ==========================================
+
+async function renderLessonEditForm(courseId, lessonId) {
+
+    await renderCourseLessonForm(courseId, lessonId);
+
+}
+
+
+// ==========================================
+// ⑪ レッスン作成・編集 共通フォーム
+// ==========================================
+
+async function renderCourseLessonForm(courseId, lessonId) {
+
+    if (currentUser?.role !== 'admin') {
+        return;
+    }
+
+    const isEdit = lessonId !== null;
+
+    const content = document.getElementById('content');
+
+    content.innerHTML = `
+        <div class="card" id="lesson-form-loading">
+            読み込み中...
+        </div>
+    `;
+
+    const loading = document.getElementById(
+        'lesson-form-loading'
+    );
+
+    try {
+
+        const courseSnap = await getDoc(
+            doc(db, 'courses', courseId)
+        );
+
+        if (
+            !loading.isConnected ||
+            currentUser?.role !== 'admin'
+        ) {
+            return;
+        }
+
+        if (!courseSnap.exists()) {
+            alert('コースが見つかりません。');
+            renderCourseAdminHome();
+            return;
+        }
+
+        const course = courseSnap.data();
+
+        let lessonData = {
+        lessonNumber: 1,
+        title: '',
+        description: '',
+        lessonType: '',
+        practicePassage: '',
+        quizPassage: '',
+        materials: [],
+        quizQuestions: []
+};
+
+
+        // ===== 編集の場合 =====
+        if (isEdit) {
+            const lessonSnap = await getDoc(
+                doc(db, 'lessons', lessonId)
+            );
+            if (
+                !lessonSnap.exists() ||
+                lessonSnap.data().courseId !== courseId
+            ) {
+                if (loading.isConnected) {
+                    alert('レッスンが見つかりません。');
+                    renderLessonAdminHome(courseId);
+                }
+                return;
+            }
+
+            lessonData = lessonSnap.data();
+        } else {
+
+            // ===== 新規作成の場合 =====
+            // 最大のレッスン番号 + 1 を取得
+            const snapshot = await getDocs(
+                query(
+                    collection(db, 'lessons'),
+                    where('courseId', '==', courseId)
+                )
+            );
+
+            let maxNumber = 0;
+            snapshot.forEach(lessonDoc => {
+                const number = Number(
+                    lessonDoc.data().lessonNumber
+                );
+
+                if (
+                    Number.isInteger(number) &&
+                    number > maxNumber
+                ) {
+                    maxNumber = number;
+                }
+
+            });
+
+            lessonData.lessonNumber = maxNumber + 1;
+
+        }
+
+
+        if (
+            !loading.isConnected ||
+            currentUser?.role !== 'admin'
+        ) {
+            return;
+        }
+
+
+        // ===== フォーム表示 =====
+        content.innerHTML = `
+            <div class="card">
+                <h2>
+                    ${isEdit
+                        ? 'レッスン編集'
+                        : '新規レッスン作成'}
+                </h2>
+
+                <p style="color:#666;">
+                    ${escapeCourseHtml(course.name)}
+                    ${course.shortName
+                        ? `（${escapeCourseHtml(course.shortName)}）`
+                        : ''}
+                </p>
+
+                <form id="course-lesson-form">
+
+                    <div style="margin-bottom:18px;">
+
+                        <label for="course-lesson-number">
+                            <strong>
+                                レッスン番号（必須）
+                            </strong>
+                        </label>
+
+                        <input
+                            type="number"
+                            id="course-lesson-number"
+                            min="1"
+                            step="1"
+                            required
+                            style="
+                                display:block;
+                                width:100%;
+                                box-sizing:border-box;
+                                padding:10px;
+                                margin-top:6px;
+                            "
+                        >
+
+                        <p style="font-size:12px;color:#888;">
+                            同じコース内で番号は重複できません。
+                        </p>
+
+                    </div>
+
+
+                    <div style="margin-bottom:18px;">
+
+                        <label for="course-lesson-title">
+                            <strong>
+                                レッスンタイトル（必須）
+                            </strong>
+                        </label>
+
+                        <input
+                            type="text"
+                            id="course-lesson-title"
+                            placeholder="例：The History of Coffee"
+                            required
+                            style="
+                                display:block;
+                                width:100%;
+                                box-sizing:border-box;
+                                padding:10px;
+                                margin-top:6px;
+                            "
+                        >
+
+                    </div>
+
+<!-- ===== レッスンタイプ選択 ===== -->
+<div style="margin-bottom:18px;">
+    <label for="course-lesson-type">
+        <strong>レッスンタイプ（必須）</strong>
+    </label>
+
+    <select
+        id="course-lesson-type"
+        required
+        style="
+            display:block;
+            width:100%;
+            box-sizing:border-box;
+            padding:10px;
+            margin-top:6px;
+        "
+    >
+
+        <option value="">
+            レッスンタイプを選択してください
+        </option>
+
+        <option value="reading">
+            文章読解タイプ
+        </option>
+
+        <option value="exercise">
+            問題演習タイプ
+        </option>
+
+    </select>
+
+    <div
+        id="course-lesson-type-info"
+        style="
+            background:#f4f6f8;
+            color:#2c3e50;
+            padding:15px;
+            border-radius:6px;
+            margin-top:10px;
+            line-height:1.8;
+        "
+    ></div>
+
+</div>
+
+                    <div style="margin-bottom:18px;">
+
+                        <label for="course-lesson-description">
+                            <strong>
+                                レッスン説明文
+                            </strong>
+                        </label>
+
+                        <textarea
+                            id="course-lesson-description"
+                            rows="6"
+                            placeholder="レッスンの概要や学習方法"
+                            style="
+                                display:block;
+                                width:100%;
+                                box-sizing:border-box;
+                                padding:10px;
+                                margin-top:6px;
+                                resize:vertical;
+                            "
+                        ></textarea>
+
+                        <p style="font-size:12px;color:#888;">
+                            入力した改行は表示時にも反映されます。
+                        </p>
+
+                    </div>
+
+
+                    <div style="
+                        display:flex;
+                        flex-wrap:wrap;
+                        gap:10px;
+                    ">
+
+                        <button
+                            type="submit"
+                            id="btn-save-course-lesson"
+                            style="
+                                background:#2c3e50;
+                                color:white;
+                                border:none;
+                                border-radius:6px;
+                                padding:10px 20px;
+                                cursor:pointer;
+                            "
+                        >
+                            ${isEdit
+                                ? '変更を保存'
+                                : 'レッスンを作成'}
+                        </button>
+
+                        <button
+                            type="button"
+                            id="btn-cancel-course-lesson"
+                        >
+                            戻る
+                        </button>
+
+                    </div>
+
+                </form>
+
+            </div>
+
+        `;
+
+
+        // ===== 初期値の設定 =====
+
+        document.getElementById(
+            'course-lesson-number'
+        ).value = lessonData.lessonNumber ?? 1;
+
+        document.getElementById(
+            'course-lesson-title'
+        ).value = lessonData.title ?? '';
+
+        document.getElementById(
+            'course-lesson-description'
+        ).value = lessonData.description ?? '';
+
+
+// ===== レッスンタイプの初期値 =====
+const lessonTypeSelect = document.getElementById(
+    'course-lesson-type'
+);
+const lessonTypeInfo = document.getElementById(
+    'course-lesson-type-info'
+);
+lessonTypeSelect.value = lessonData.lessonType ?? '';
+
+// ===== 教材登録済みか確認 =====
+const hasLessonContent = Boolean(
+    lessonData.practicePassage?.trim() ||
+    lessonData.quizPassage?.trim() ||
+    lessonData.materials?.length ||
+    lessonData.quizQuestions?.length
+);
+const isLessonTypeLocked =
+    isEdit &&
+    hasLessonContent &&
+    ['reading', 'exercise'].includes(lessonData.lessonType);
+
+
+// ===== レッスンタイプ別の説明 =====
+function updateLessonTypeInfo() {
+    const type = lessonTypeSelect.value;
+    if (type === 'reading') {
+        lessonTypeInfo.innerHTML = `
+            <strong>文章読解タイプ</strong><br>
+            ・左側に英文本文、右側に問題を表示<br>
+            ・四択問題、TF問題に対応<br>
+            ・学習演習と確認テストで別々の本文を使用<br>
+            ・問題は1問ずつ表示
+
+        `;
+
+    } else if (type === 'exercise') {
+        lessonTypeInfo.innerHTML = `
+            <strong>問題演習タイプ</strong><br>
+            ・四択問題<br>
+            ・並べ替え問題<br>
+            ・空欄補充問題（文字入力）<br>
+            ・問題は1問ずつ表示
+
+        `;
+
+    } else {
+        lessonTypeInfo.textContent =
+            'レッスンタイプを選択してください。';
+
+    }
+
+    if (isLessonTypeLocked) {
+        lessonTypeInfo.innerHTML += `
+            <p style="color:#c0392b;font-size:13px;">
+                教材が登録されているため、
+                レッスンタイプは変更できません。
+            </p>
+
+        `;
+
+    }
+
+}
+
+
+// ===== 選択変更時の処理 =====
+
+lessonTypeSelect.addEventListener(
+    'change',
+    updateLessonTypeInfo
+);
+
+
+// ===== 教材登録後のタイプ変更を禁止 =====
+
+if (isLessonTypeLocked) {
+
+    lessonTypeSelect.disabled = true;
+
+}
+
+
+// ===== 初期表示 =====
+updateLessonTypeInfo();
+
+// ===== 保存ボタン =====
+        document.getElementById('course-lesson-form')
+            .addEventListener('submit', event => {
+                saveCourseLesson(
+                    event,
+                    courseId,
+                    lessonId
+                );
+            });
+
+
+// ===== 戻るボタン =====
+        document.getElementById('btn-cancel-course-lesson')
+            .addEventListener('click', () => {
+                renderLessonAdminHome(courseId);
+            });
+
+    } catch (error) {
+        console.error('レッスンフォーム取得エラー:', error);
+        if (loading.isConnected) {
+            loading.textContent =
+                '読み込みに失敗しました：' + error.message;
+
+        }
+
+    }
+
+}
+
+
+// ==========================================
+// ⑫ レッスンの保存・更新
+// ==========================================
+async function saveCourseLesson(
+    event,
+    courseId,
+    lessonId
+) {
+
+    event.preventDefault();
+
+    if (currentUser?.role !== 'admin') {
+        alert('管理者権限が必要です。');
+        return;
+    }
+
+    const isEdit = lessonId !== null;
+
+
+    // ===== 入力内容取得 =====
+    const lessonNumber = Number(
+        document.getElementById(
+            'course-lesson-number'
+        ).value
+    );
+
+    const title = document.getElementById(
+        'course-lesson-title'
+    ).value.trim();
+
+    const description = document.getElementById(
+        'course-lesson-description'
+    ).value.trim();
+
+    const lessonType = document.getElementById(
+    'course-lesson-type'
+    ).value;
+
+
+    // ===== 入力チェック =====
+    if (
+        !Number.isSafeInteger(lessonNumber) ||
+        lessonNumber < 1
+    ) {
+
+        alert('レッスン番号は1以上の整数を入力してください。');
+        return;
+    }
+
+    if (!title) {
+        alert('レッスンタイトルを入力してください。');
+        return;
+    }
+
+    if (!['reading', 'exercise'].includes(lessonType)) {
+    alert('レッスンタイプを選択してください。');
+    return;
+
+    }
+
+
+// ===== 二重保存防止 =====
+    const saveButton = document.getElementById(
+        'btn-save-course-lesson'
+    );
+
+    const cancelButton = document.getElementById(
+        'btn-cancel-course-lesson'
+    );
+
+    if (saveButton.disabled) {
+        return;
+    }
+
+    saveButton.disabled = true;
+    cancelButton.disabled = true;
+    saveButton.textContent = '保存中...';
+    try {
+
+// ===== コースの存在確認 =====
+        const courseSnap = await getDoc(
+            doc(db, 'courses', courseId)
+        );
+
+        if (!courseSnap.exists()) {
+            alert('所属するコースが存在しません。');
+            return;
+        }
+
+
+// ===== レッスン番号の重複確認 =====
+        const snapshot = await getDocs(
+            query(
+                collection(db, 'lessons'),
+                where('courseId', '==', courseId)
+            )
+        );
+
+        const duplicate = snapshot.docs.some(
+            lessonDoc => {
+
+                const data = lessonDoc.data();
+
+                return (
+                    lessonDoc.id !== lessonId &&
+                    Number(data.lessonNumber) === lessonNumber
+                );
+
+            }
+        );
+
+        if (duplicate) {
+
+            alert(
+                'Lesson ' + lessonNumber +
+                ' はすでに登録されています。\n\n' +
+                '別のレッスン番号を入力してください。'
+            );
+
+            return;
+
+        }
+
+
+
+// ===== 編集対象の確認 =====
+
+if (isEdit) {
+
+    const lessonSnap = await getDoc(
+        doc(db, 'lessons', lessonId)
+    );
+
+    if (
+        !lessonSnap.exists() ||
+        lessonSnap.data().courseId !== courseId
+    ) {
+
+        alert('編集対象のレッスンが存在しません。');
+        return;
+
+    }
+
+    const existingLesson = lessonSnap.data();
+
+    // ===== 教材登録済みか確認 =====
+
+    const hasContent = Boolean(
+        existingLesson.practicePassage?.trim() ||
+        existingLesson.quizPassage?.trim() ||
+        existingLesson.materials?.length ||
+        existingLesson.quizQuestions?.length
+    );
+
+    // ===== レッスンタイプ変更の制限 =====
+
+    if (
+        hasContent &&
+        ['reading', 'exercise'].includes(
+            existingLesson.lessonType
+        ) &&
+        existingLesson.lessonType !== lessonType
+    ) {
+
+        alert(
+            '教材が登録されているため、' +
+            'レッスンタイプは変更できません。'
+        );
+
+        return;
+
+    }
+
+}
+
+
+
+// ===== 権限・画面の再確認 =====
+
+        if (
+            currentUser?.role !== 'admin' ||
+            !saveButton.isConnected
+        ) {
+            return;
+        }
+
+
+
+// ===== 編集の場合 =====
+
+if (isEdit) {
+
+    await updateDoc(
+        doc(db, 'lessons', lessonId),
+        {
+            lessonNumber: lessonNumber,
+            title: title,
+            description: description,
+
+            // レッスンタイプ
+            lessonType: lessonType,
+
+            updatedAt: serverTimestamp()
+        }
+    );
+
+} else {
+
+    // ===== 新規作成の場合 =====
+
+    await addDoc(
+        collection(db, 'lessons'),
+        {
+            courseId: courseId,
+            lessonNumber: lessonNumber,
+            title: title,
+            description: description,
+
+            // レッスンタイプ
+            lessonType: lessonType,
+
+            // 学習演習用の英文本文
+            practicePassage: '',
+
+            // 確認テスト用の英文本文
+            quizPassage: '',
+
+            // 学習演習問題
+            materials: [],
+
+            // 確認テスト問題
+            quizQuestions: [],
+
+            createdBy: currentUser.id,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp()
+        }
+    );
+
+}
+
+
+
+// ===== 保存完了 =====
+        if (
+            saveButton.isConnected &&
+            currentUser?.role === 'admin'
+        ) {
+
+            alert(
+                isEdit
+                    ? 'レッスンを更新しました。'
+                    : 'レッスンを作成しました。'
+            );
+
+            await renderLessonAdminHome(courseId);
+
+        }
+
+    } catch (error) {
+
+        console.error('レッスン保存エラー:', error);
+
+        alert(
+            'レッスンの保存に失敗しました。\n\n' +
+            error.message
+        );
+
+    } finally {
+
+        saveButton.disabled = false;
+        cancelButton.disabled = false;
+
+        saveButton.textContent =
+            isEdit
+                ? '変更を保存'
+                : 'レッスンを作成';
+
+    }
+
+}
+
+// ==========================================
+// ⑬ レッスン削除
+// ==========================================
+
+const deletingLessonIds = new Set();
+
+async function deleteCourseLesson(
+    courseId,
+    lessonId,
+    lessonNumber,
+    lessonTitle
+) {
+
+    // ===== 管理者権限確認 =====
+
+    if (currentUser?.role !== 'admin') {
+
+        alert('管理者権限が必要です。');
+        return;
+
+    }
+
+
+    // ===== 二重実行防止 =====
+
+    if (deletingLessonIds.has(lessonId)) {
+        return;
+    }
+
+
+    // ===== 削除確認 =====
+
+    const confirmed = confirm(
+
+        '以下のレッスンを本当に削除しますか？\n\n' +
+
+        'Lesson ' + lessonNumber + '\n' +
+
+        lessonTitle + '\n\n' +
+
+        '登録済みの教材・確認テストも削除されます。\n' +
+
+        '削除したレッスンは元に戻せません。'
+
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+
+    const currentList = document.getElementById(
+        'admin-lesson-list'
+    );
+
+    deletingLessonIds.add(lessonId);
+
+    try {
+
+        // ===== レッスンの存在確認 =====
+
+        const lessonRef = doc(db, 'lessons', lessonId);
+
+        const lessonSnap = await getDoc(lessonRef);
+
+        if (
+            !lessonSnap.exists() ||
+            lessonSnap.data().courseId !== courseId
+        ) {
+
+            alert('対象のレッスンが存在しません。');
+            return;
+
+        }
+
+
+        // ===== 関連する学習データの確認 =====
+
+        const relatedCollections = [
+
+            {
+                name: 'lessonProgress',
+                label: '生徒の学習進捗'
+            },
+
+            {
+                name: 'lessonAttempts',
+                label: '確認テスト受験履歴'
+            }
+
+        ];
+
+        for (const item of relatedCollections) {
+
+            const snapshot = await getDocs(
+                query(
+                    collection(db, item.name),
+                    where('lessonId', '==', lessonId),
+                    limit(1)
+                )
+            );
+
+            if (!snapshot.empty) {
+
+                alert(
+
+                    'このレッスンは削除できません。\n\n' +
+
+                    '理由：' + item.label + 'が存在します。\n\n' +
+
+                    '学習データ保護のため、削除を中止しました。'
+
+                );
+
+                return;
+
+            }
+
+        }
+
+
+        // ===== 権限・画面の再確認 =====
+
+        if (
+            currentUser?.role !== 'admin' ||
+            !currentList?.isConnected
+        ) {
+            return;
+        }
+
+
+        // ===== レッスン削除 =====
+        await deleteDoc(lessonRef);
+
+
+        // ===== 削除完了 =====
+
+        if (
+            currentList.isConnected &&
+            currentUser?.role === 'admin'
+        ) {
+
+            alert('レッスンを削除しました。');
+
+            await renderLessonAdminHome(courseId);
+        }
+
+    } catch (error) {
+        console.error('レッスン削除エラー:', error);
+        alert(
+            'レッスンの削除に失敗しました。\n\n' +
+            error.message
+        );
+    } finally {
+        deletingLessonIds.delete(lessonId);
+
+    }
+
+}
+
+// ==========================================
+// 教材・確認テスト管理機能
+// ==========================================
+
+// ==========================================
+// ⑭ 教材・確認テスト管理画面
+// ==========================================
+
+async function renderLessonContentAdmin(
+    courseId,
+    lessonId,
+    mode
+) {
+
+    if (currentUser?.role !== 'admin') {
+        return;
+    }
+
+    if (!['practice', 'quiz'].includes(mode)) {
+        return;
+    }
+
+    const isQuiz = mode === 'quiz';
+
+    const content = document.getElementById('content');
+
+    content.innerHTML = `
+        <div class="card" id="lesson-content-loading">
+            読み込み中...
+        </div>
+    `;
+
+    const loading = document.getElementById(
+        'lesson-content-loading'
+    );
+
+    try {
+
+        const lessonSnap = await getDoc(
+            doc(db, 'lessons', lessonId)
+        );
+
+        if (
+            !loading.isConnected ||
+            currentUser?.role !== 'admin'
+        ) {
+            return;
+        }
+
+        if (
+            !lessonSnap.exists() ||
+            lessonSnap.data().courseId !== courseId
+        ) {
+
+            alert('レッスンが見つかりません。');
+
+            renderLessonAdminHome(courseId);
+
+            return;
+
+        }
+
+        const lesson = lessonSnap.data();
+
+        const lessonType = lesson.lessonType;
+
+        if (!['reading', 'exercise'].includes(lessonType)) {
+
+            alert('先にレッスンタイプを設定してください。');
+
+            renderLessonAdminHome(courseId);
+
+            return;
+
+        }
+
+
+        // ===== 保存済み教材の取得 =====
+
+        const passageField = isQuiz
+            ? 'quizPassage'
+            : 'practicePassage';
+
+        const questionsField = isQuiz
+            ? 'quizQuestions'
+            : 'materials';
+
+        const passage = lesson[passageField] ?? '';
+
+        const questions = Array.isArray(
+            lesson[questionsField]
+        )
+            ? lesson[questionsField]
+            : [];
+
+
+        // ===== 管理画面の表示 =====
+
+        content.innerHTML = `
+
+            <div class="card">
+
+                <button id="btn-back-lesson-content">
+                    ← レッスン管理に戻る
+                </button>
+
+                <p style="
+                    color:#666;
+                    font-weight:bold;
+                    margin-top:20px;
+                ">
+                    Lesson ${escapeCourseHtml(lesson.lessonNumber)}
+                </p>
+
+                <h2 style="color:#2c3e50;">
+                    ${escapeCourseHtml(lesson.title)}
+                </h2>
+
+                <h3>
+                    ${isQuiz
+                        ? '確認テスト管理'
+                        : '教材管理'}
+                </h3>
+
+                <p>
+                    レッスンタイプ：
+                    ${lessonType === 'reading'
+                        ? '文章読解タイプ'
+                        : '問題演習タイプ'}
+                </p>
+
+                <p style="
+                    background:#f4f6f8;
+                    color:#2c3e50;
+                    padding:12px;
+                    border-radius:6px;
+                    line-height:1.8;
+                ">
+                    ${isQuiz
+                        ? '確認テスト用の問題を登録します。全問解答後に採点し、正答率90%以上で合格となります。'
+                        : '学習演習用の問題を登録します。生徒は1問解答するごとに正誤と解説を確認できます。'}
+                </p>
+
+            </div>
+
+
+            <form id="lesson-content-form">
+
+                ${lessonType === 'reading'
+                    ? `
+
+                    <div class="card">
+
+                        <h3>
+                            ${isQuiz
+                                ? '確認テスト用英文本文'
+                                : '学習演習用英文本文'}
+                        </h3>
+
+                        <textarea
+                            id="lesson-content-passage"
+                            rows="18"
+                            placeholder="英文本文を入力してください。"
+                            style="
+                                width:100%;
+                                box-sizing:border-box;
+                                padding:12px;
+                                line-height:1.8;
+                                resize:vertical;
+                                font-size:15px;
+                            "
+                        ></textarea>
+
+                        <p
+                            id="lesson-passage-word-count"
+                            style="color:#666;font-size:13px;"
+                        ></p>
+
+                        <p style="color:#888;font-size:12px;">
+                            入力した改行・段落は生徒側にも反映されます。
+                        </p>
+
+                    </div>
+
+                    `
+                    : ''}
+
+
+                <div class="card">
+
+                    <div style="
+                        display:flex;
+                        align-items:center;
+                        justify-content:space-between;
+                        gap:10px;
+                    ">
+
+                        <h3>問題一覧</h3>
+
+                        <span id="lesson-question-count">
+                            0問
+                        </span>
+
+                    </div>
+
+                    <div id="lesson-question-list"></div>
+
+                    <button
+                        type="button"
+                        id="btn-add-lesson-question"
+                        style="
+                            background:white;
+                            color:#2c3e50;
+                            border:1px solid #2c3e50;
+                            border-radius:6px;
+                            padding:10px 18px;
+                            margin-top:15px;
+                            cursor:pointer;
+                        "
+                    >
+                        ＋ 問題を追加
+                    </button>
+
+                </div>
+
+
+                <div class="card">
+
+                    <div style="
+                        display:flex;
+                        flex-wrap:wrap;
+                        gap:10px;
+                    ">
+
+                        <button
+                            type="submit"
+                            id="btn-save-lesson-content"
+                            style="
+                                background:#2c3e50;
+                                color:white;
+                                border:none;
+                                border-radius:6px;
+                                padding:12px 24px;
+                                cursor:pointer;
+                            "
+                        >
+                            ${isQuiz
+                                ? '確認テストを保存'
+                                : '教材を保存'}
+                        </button>
+
+                        <button
+                            type="button"
+                            id="btn-cancel-lesson-content"
+                        >
+                            戻る
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </form>
+
+        `;
+
+
+        // ===== 編集状態の管理 =====
+
+        const form = document.getElementById(
+            'lesson-content-form'
+        );
+
+        let isDirty = false;
+
+        form.addEventListener('input', () => {
+            isDirty = true;
+        });
+
+        form.addEventListener('change', () => {
+            isDirty = true;
+        });
+
+        form.addEventListener(
+            'lesson-content-changed',
+            () => {
+                isDirty = true;
+            }
+        );
+
+
+        // ===== 英文本文の初期値 =====
+
+        if (lessonType === 'reading') {
+
+            const passageInput = document.getElementById(
+                'lesson-content-passage'
+            );
+
+            passageInput.value = passage;
+
+            function updateWordCount() {
+
+                const count = countLessonWords(
+    		passageInput.value
+		);
+
+                document.getElementById(
+                    'lesson-passage-word-count'
+                ).textContent =
+                    '英文本文：約 ' + count + ' 語';
+
+            }
+
+            passageInput.addEventListener(
+                'input',
+                updateWordCount
+            );
+
+            updateWordCount();
+
+        }
+
+
+        // ===== 登録済み問題の読み込み =====
+
+        const list = document.getElementById(
+            'lesson-question-list'
+        );
+
+        questions.forEach(question => {
+
+            addLessonQuestionCard(
+                list,
+                lessonType,
+                question
+            );
+
+        });
+
+        refreshLessonQuestionNumbers(list);
+
+
+        // ===== 問題追加 =====
+
+        document.getElementById(
+            'btn-add-lesson-question'
+        ).addEventListener('click', () => {
+
+            addLessonQuestionCard(
+                list,
+                lessonType,
+                null
+            );
+
+            isDirty = true;
+
+        });
+
+
+        // ===== 戻る処理 =====
+
+        function goBack() {
+
+            if (isDirty) {
+
+                const confirmed = confirm(
+                    '保存されていない変更があります。\n' +
+                    '変更を破棄して戻りますか？'
+                );
+
+                if (!confirmed) {
+                    return;
+                }
+
+            }
+
+            renderLessonAdminHome(courseId);
+
+        }
+
+        document.getElementById(
+            'btn-back-lesson-content'
+        ).addEventListener('click', goBack);
+
+        document.getElementById(
+            'btn-cancel-lesson-content'
+        ).addEventListener('click', goBack);
+
+
+        // ===== 保存処理 =====
+
+        form.addEventListener('submit', async event => {
+
+            event.preventDefault();
+
+            const saved = await saveLessonContent(
+                courseId,
+                lessonId,
+                lessonType,
+                mode
+            );
+
+            if (saved) {
+
+                isDirty = false;
+
+                if (
+                    form.isConnected &&
+                    currentUser?.role === 'admin'
+                ) {
+
+                    renderLessonAdminHome(courseId);
+
+                }
+
+            }
+
+        });
+
+    } catch (error) {
+
+        console.error('教材読み込みエラー:', error);
+
+        if (loading.isConnected) {
+
+            loading.textContent =
+                '読み込みに失敗しました：' +
+                error.message;
+
+        }
+
+    }
+
+}
+
+// ==========================================
+// ⑮ 問題カードの作成
+// ==========================================
+
+function addLessonQuestionCard(
+    list,
+    lessonType,
+    questionData = null
+) {
+
+    const card = document.createElement('div');
+
+    card.className = 'lesson-question-card';
+
+    card.style.cssText = `
+        border:1px solid #ddd;
+        border-radius:8px;
+        padding:18px;
+        margin:15px 0;
+        background:#fff;
+        color:#2c3e50;
+    `;
+
+    const allowedTypes = lessonType === 'reading'
+        ? [
+            ['choice', '四択問題'],
+            ['tf', 'TF問題']
+        ]
+        : [
+            ['choice', '四択問題'],
+            ['reorder', '並べ替え問題'],
+            ['blank', '空欄補充問題']
+        ];
+
+    const inputStyle = `
+        display:block;
+        width:100%;
+        box-sizing:border-box;
+        padding:10px;
+        margin-top:6px;
+        margin-bottom:15px;
+    `;
+
+    card.innerHTML = `
+
+        <div style="
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            flex-wrap:wrap;
+            gap:10px;
+            margin-bottom:15px;
+        ">
+
+            <strong class="lesson-question-number">
+                Question
+            </strong>
+
+            <div style="display:flex;gap:6px;">
+
+                <button
+                    type="button"
+                    class="btn-question-up"
+                >
+                    ↑
+                </button>
+
+                <button
+                    type="button"
+                    class="btn-question-down"
+                >
+                    ↓
+                </button>
+
+                <button
+                    type="button"
+                    class="btn-question-delete"
+                    style="
+                        background:#dc3545;
+                        color:white;
+                        border:none;
+                        border-radius:5px;
+                        padding:6px 12px;
+                        cursor:pointer;
+                    "
+                >
+                    削除
+                </button>
+
+            </div>
+
+        </div>
+
+
+        <label><strong>問題形式</strong></label>
+
+        <select
+            class="lesson-question-type"
+            style="${inputStyle}"
+        >
+
+            ${allowedTypes.map(([value, label]) => `
+                <option value="${value}">
+                    ${label}
+                </option>
+            `).join('')}
+
+        </select>
+
+
+        <label><strong>問題文</strong></label>
+
+        <textarea
+            class="lesson-question-text"
+            rows="3"
+            placeholder="問題文を入力してください。"
+            style="${inputStyle}"
+        ></textarea>
+
+
+        <div class="lesson-question-fields"></div>
+
+
+        <label><strong>解説</strong></label>
+
+        <textarea
+            class="lesson-question-explanation"
+            rows="4"
+            placeholder="問題の解説を入力してください。"
+            style="${inputStyle}"
+        ></textarea>
+
+    `;
+
+
+    const typeSelect = card.querySelector(
+        '.lesson-question-type'
+    );
+
+    typeSelect.value = questionData?.type ?? 'choice';
+
+    if (!typeSelect.value) {
+
+        throw new Error(
+            'レッスンタイプに対応していない問題が登録されています。'
+        );
+
+    }
+
+
+    // ===== 問題文・解説の初期値 =====
+
+    card.querySelector(
+        '.lesson-question-text'
+    ).value = questionData?.question ?? '';
+
+    card.querySelector(
+        '.lesson-question-explanation'
+    ).value = questionData?.explanation ?? '';
+
+
+    // ===== 問題形式ごとの入力欄 =====
+
+    renderLessonQuestionFields(
+        card,
+        typeSelect.value,
+        questionData
+    );
+
+
+    // ===== 問題形式変更 =====
+
+    let previousType = typeSelect.value;
+
+    typeSelect.addEventListener('change', () => {
+
+        const newType = typeSelect.value;
+
+        const confirmed = confirm(
+            '問題形式を変更すると、現在の選択肢や正解の入力内容がリセットされます。\n' +
+            '変更しますか？'
+        );
+
+        if (!confirmed) {
+
+            typeSelect.value = previousType;
+
+            return;
+
+        }
+
+        renderLessonQuestionFields(
+            card,
+            newType,
+            null
+        );
+
+        previousType = newType;
+
+    });
+
+
+    // ===== 問題削除 =====
+
+    card.querySelector(
+        '.btn-question-delete'
+    ).addEventListener('click', () => {
+
+        const number = card.querySelector(
+            '.lesson-question-number'
+        ).textContent.trim();
+
+        if (!confirm(number + ' を削除しますか？')) {
+            return;
+        }
+
+        card.remove();
+
+        refreshLessonQuestionNumbers(list);
+
+        list.dispatchEvent(
+            new Event(
+                'lesson-content-changed',
+                { bubbles: true }
+            )
+        );
+
+    });
+
+
+    // ===== 問題を上に移動 =====
+
+    card.querySelector(
+        '.btn-question-up'
+    ).addEventListener('click', () => {
+
+        const previous = card.previousElementSibling;
+
+        if (previous) {
+
+            list.insertBefore(card, previous);
+
+            refreshLessonQuestionNumbers(list);
+
+            list.dispatchEvent(
+                new Event(
+                    'lesson-content-changed',
+                    { bubbles: true }
+                )
+            );
+
+        }
+
+    });
+
+
+    // ===== 問題を下に移動 =====
+
+    card.querySelector(
+        '.btn-question-down'
+    ).addEventListener('click', () => {
+
+        const next = card.nextElementSibling;
+
+        if (next) {
+
+            list.insertBefore(next, card);
+
+            refreshLessonQuestionNumbers(list);
+
+            list.dispatchEvent(
+                new Event(
+                    'lesson-content-changed',
+                    { bubbles: true }
+                )
+            );
+
+        }
+
+    });
+
+
+    list.appendChild(card);
+
+    refreshLessonQuestionNumbers(list);
+
+}
+
+// ==========================================
+// ⑯ 問題形式別の入力欄
+// ==========================================
+
+function renderLessonQuestionFields(
+    card,
+    type,
+    questionData = null
+) {
+
+    const fields = card.querySelector(
+        '.lesson-question-fields'
+    );
+
+    const inputStyle = `
+        display:block;
+        width:100%;
+        box-sizing:border-box;
+        padding:10px;
+        margin-top:6px;
+        margin-bottom:15px;
+    `;
+
+
+    // ======================================
+    // 四択問題
+    // ======================================
+
+    if (type === 'choice') {
+
+        const letters = ['A', 'B', 'C', 'D'];
+
+        fields.innerHTML = `
+
+            <label><strong>選択肢</strong></label>
+
+            ${letters.map((letter, index) => `
+
+                <div style="
+                    display:flex;
+                    align-items:center;
+                    gap:10px;
+                    margin-top:8px;
+                ">
+
+                    <strong style="width:20px;">
+                        ${letter}
+                    </strong>
+
+                    <input
+                        type="text"
+                        class="lesson-choice-option"
+                        data-option-index="${index}"
+                        placeholder="選択肢 ${letter}"
+                        style="
+                            flex:1;
+                            min-width:0;
+                            padding:10px;
+                            box-sizing:border-box;
+                        "
+                    >
+
+                </div>
+
+            `).join('')}
+
+            <div style="margin-top:18px;">
+
+                <label><strong>正解</strong></label>
+
+                <select
+                    class="lesson-choice-answer"
+                    style="${inputStyle}"
+                >
+
+                    <option value="">
+                        正解を選択してください
+                    </option>
+
+                    <option value="0">A</option>
+                    <option value="1">B</option>
+                    <option value="2">C</option>
+                    <option value="3">D</option>
+
+                </select>
+
+            </div>
+
+        `;
+
+        fields.querySelectorAll(
+            '.lesson-choice-option'
+        ).forEach((input, index) => {
+
+            input.value =
+                questionData?.options?.[index] ?? '';
+
+        });
+
+        fields.querySelector(
+            '.lesson-choice-answer'
+        ).value = questionData?.correctAnswer ?? '';
+
+    }
+
+
+    // ======================================
+    // TF問題
+    // ======================================
+
+    else if (type === 'tf') {
+
+        fields.innerHTML = `
+
+            <label><strong>正解</strong></label>
+
+            <select
+                class="lesson-tf-answer"
+                style="${inputStyle}"
+            >
+
+                <option value="">
+                    正解を選択してください
+                </option>
+
+                <option value="true">True</option>
+                <option value="false">False</option>
+
+            </select>
+
+        `;
+
+        fields.querySelector(
+            '.lesson-tf-answer'
+        ).value =
+            typeof questionData?.correctAnswer === 'boolean'
+                ? String(questionData.correctAnswer)
+                : '';
+
+    }
+
+
+    // ======================================
+    // 並べ替え問題
+    // ======================================
+
+    else if (type === 'reorder') {
+
+        fields.innerHTML = `
+
+            <label>
+                <strong>語句（正しい順番で入力）</strong>
+            </label>
+
+            <textarea
+                class="lesson-reorder-answer"
+                rows="7"
+                placeholder="I&#10;study&#10;English&#10;every day"
+                style="${inputStyle}"
+            ></textarea>
+
+            <p style="
+                font-size:13px;
+                color:#666;
+                line-height:1.8;
+            ">
+                ・1行につき1つの語句を入力してください。<br>
+                ・正しい語順で入力してください。<br>
+                ・生徒側では語句をシャッフルして表示します。<br>
+                ・every day など複数語を1つの選択肢にもできます。
+            </p>
+
+        `;
+
+        fields.querySelector(
+            '.lesson-reorder-answer'
+        ).value =
+            Array.isArray(questionData?.correctAnswer)
+                ? questionData.correctAnswer.join('\n')
+                : '';
+
+    }
+
+
+    // ======================================
+    // 空欄補充問題
+    // ======================================
+
+    else if (type === 'blank') {
+
+        fields.innerHTML = `
+
+            <label>
+                <strong>正解文字列</strong>
+            </label>
+
+            <input
+                type="text"
+                class="lesson-blank-answer"
+                placeholder="例：went"
+                style="${inputStyle}"
+            >
+
+            <p style="
+                color:#c0392b;
+                font-size:13px;
+                line-height:1.8;
+            ">
+                大文字・小文字を区別します。<br>
+                正解文字列と完全に一致した場合のみ正解になります。
+            </p>
+
+        `;
+
+        fields.querySelector(
+            '.lesson-blank-answer'
+        ).value = questionData?.correctAnswer ?? '';
+
+    }
+
+}
+
+// ==========================================
+// ⑰ 問題番号・問題数の更新
+// ==========================================
+
+function refreshLessonQuestionNumbers(list) {
+
+    const cards = list.querySelectorAll(
+        '.lesson-question-card'
+    );
+
+    cards.forEach((card, index) => {
+
+        card.querySelector(
+            '.lesson-question-number'
+        ).textContent =
+            'Question ' + (index + 1);
+
+        card.querySelector(
+            '.btn-question-up'
+        ).disabled = index === 0;
+
+        card.querySelector(
+            '.btn-question-down'
+        ).disabled = index === cards.length - 1;
+
+    });
+
+    const countDisplay = document.getElementById(
+        'lesson-question-count'
+    );
+
+    if (countDisplay) {
+
+        countDisplay.textContent =
+            cards.length + '問';
+
+    }
+
+}
+
+
+// ==========================================
+// ⑱ 問題データの取得・入力チェック
+// ==========================================
+
+function collectLessonQuestions(
+    list,
+    lessonType
+) {
+
+    const cards = list.querySelectorAll(
+        '.lesson-question-card'
+    );
+
+    const questions = [];
+
+    const allowedTypes = lessonType === 'reading'
+        ? ['choice', 'tf']
+        : ['choice', 'reorder', 'blank'];
+
+
+    cards.forEach((card, index) => {
+
+        const number = index + 1;
+
+        const type = card.querySelector(
+            '.lesson-question-type'
+        ).value;
+
+        const question = card.querySelector(
+            '.lesson-question-text'
+        ).value.trim();
+
+        const explanation = card.querySelector(
+            '.lesson-question-explanation'
+        ).value.trim();
+
+
+        // ===== 共通チェック =====
+
+        if (!allowedTypes.includes(type)) {
+
+            throw new Error(
+                'Question ' + number +
+                '：問題形式が正しくありません。'
+            );
+
+        }
+
+        if (!question) {
+
+            throw new Error(
+                'Question ' + number +
+                '：問題文を入力してください。'
+            );
+
+        }
+
+        if (!explanation) {
+
+            throw new Error(
+                'Question ' + number +
+                '：解説を入力してください。'
+            );
+
+        }
+
+
+        const data = {
+            type: type,
+            question: question,
+            explanation: explanation
+        };
+
+
+        // ==================================
+        // 四択問題
+        // ==================================
+
+        if (type === 'choice') {
+
+            const options = Array.from(
+                card.querySelectorAll(
+                    '.lesson-choice-option'
+                )
+            ).map(input => input.value.trim());
+
+            if (
+                options.length !== 4 ||
+                options.some(option => !option)
+            ) {
+
+                throw new Error(
+                    'Question ' + number +
+                    '：4つの選択肢をすべて入力してください。'
+                );
+
+            }
+
+            if (new Set(options).size !== 4) {
+
+                throw new Error(
+                    'Question ' + number +
+                    '：同じ選択肢が重複しています。'
+                );
+
+            }
+
+            const answer = card.querySelector(
+                '.lesson-choice-answer'
+            ).value;
+
+            if (!['0', '1', '2', '3'].includes(answer)) {
+
+                throw new Error(
+                    'Question ' + number +
+                    '：正解を選択してください。'
+                );
+
+            }
+
+            data.options = options;
+
+            data.correctAnswer = Number(answer);
+
+        }
+
+
+        // ==================================
+        // TF問題
+        // ==================================
+
+        else if (type === 'tf') {
+
+            const answer = card.querySelector(
+                '.lesson-tf-answer'
+            ).value;
+
+            if (!['true', 'false'].includes(answer)) {
+
+                throw new Error(
+                    'Question ' + number +
+                    '：TrueまたはFalseを選択してください。'
+                );
+
+            }
+
+            data.correctAnswer = answer === 'true';
+
+        }
+
+
+        // ==================================
+        // 並べ替え問題
+        // ==================================
+
+        else if (type === 'reorder') {
+
+            const words = card.querySelector(
+                '.lesson-reorder-answer'
+            ).value
+                .split(/\r?\n/)
+                .map(word => word.trim())
+                .filter(word => word !== '');
+
+            if (words.length < 2) {
+
+                throw new Error(
+                    'Question ' + number +
+                    '：並べ替える語句を2つ以上入力してください。'
+                );
+
+            }
+
+            data.correctAnswer = words;
+
+        }
+
+
+        // ==================================
+        // 空欄補充問題
+        // ==================================
+
+        else if (type === 'blank') {
+
+            const answer = card.querySelector(
+                '.lesson-blank-answer'
+            ).value;
+
+            if (!answer.trim()) {
+
+                throw new Error(
+                    'Question ' + number +
+                    '：正解文字列を入力してください。'
+                );
+
+            }
+
+            if (answer !== answer.trim()) {
+
+                throw new Error(
+                    'Question ' + number +
+                    '：正解文字列の前後に不要な空白があります。'
+                );
+
+            }
+
+            data.correctAnswer = answer;
+
+        }
+
+        questions.push(data);
+
+    });
+
+    return questions;
+
+}
+
+
+// ==========================================
+// ⑲ 教材・確認テストの保存
+// ==========================================
+async function saveLessonContent(
+    courseId,
+    lessonId,
+    lessonType,
+    mode
+) {
+
+    if (currentUser?.role !== 'admin') {
+        alert('管理者権限が必要です。');
+        return false;
+
+    }
+
+    if (!['practice', 'quiz'].includes(mode)) {
+        return false;
+    }
+
+    const isQuiz = mode === 'quiz';
+
+    const saveButton = document.getElementById(
+        'btn-save-lesson-content'
+    );
+
+    const form = document.getElementById(
+        'lesson-content-form'
+    );
+
+    if (!saveButton || !form || saveButton.disabled) {
+        return false;
+    }
+
+
+    // ===== 入力内容取得 =====
+
+    let passage = '';
+
+    let questions = [];
+
+    try {
+
+        if (lessonType === 'reading') {
+
+            passage = document.getElementById(
+                'lesson-content-passage'
+            ).value;
+
+            if (!passage.trim()) {
+
+                throw new Error(
+                    '英文本文を入力してください。'
+                );
+
+            }
+
+        }
+
+        const list = document.getElementById(
+            'lesson-question-list'
+        );
+
+        questions = collectLessonQuestions(
+            list,
+            lessonType
+        );
+
+        if (questions.length === 0) {
+
+            throw new Error(
+                '問題を1問以上登録してください。'
+            );
+
+        }
+
+    } catch (error) {
+
+        alert(error.message);
+
+        return false;
+
+    }
+
+
+    // ===== 二重保存・編集中の変更防止 =====
+
+    const originalButtonText = saveButton.textContent;
+
+    const controls = Array.from(
+        form.querySelectorAll(
+            'input, textarea, select, button'
+        )
+    );
+
+    const controlStates = controls.map(control => ({
+        control: control,
+        disabled: control.disabled
+    }));
+
+    controls.forEach(control => {
+        control.disabled = true;
+    });
+
+    saveButton.textContent = '保存中...';
+
+    const backButton = document.getElementById(
+        'btn-back-lesson-content'
+    );
+
+    if (backButton) {
+        backButton.disabled = true;
+    }
+    try {
+
+// ===== レッスンの存在確認 =====
+        const lessonRef = doc(
+            db,
+            'lessons',
+            lessonId
+        );
+        const lessonSnap = await getDoc(lessonRef);
+        if (
+            !lessonSnap.exists() ||
+            lessonSnap.data().courseId !== courseId
+        ) {
+            throw new Error(
+                '対象のレッスンが見つかりません。'
+            );
+        }
+        const lesson = lessonSnap.data();
+
+
+// ===== レッスンタイプの再確認 =====
+        if (lesson.lessonType !== lessonType) {
+            throw new Error(
+                'レッスンタイプが変更されています。\n' +
+                '画面を開き直してください。'
+            );
+        }
+
+// ===== 保存データの作成 =====
+let updateData;
+
+// ===== 英文の語数を計算 =====
+const wordCount = lessonType === 'reading'
+    ? countLessonWords(passage)
+    : 0;
+if (isQuiz) {
+    // 確認テスト用データのみ更新
+    updateData = {
+        quizPassage: passage,
+      
+    // 確認テスト用英文の語数
+        quizWordCount: wordCount,
+        quizQuestions: questions,
+        quizUpdatedAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+
+    };
+
+} else {
+
+    // 学習演習用データのみ更新
+    updateData = {
+        practicePassage: passage,
+
+        // 学習演習用英文の語数
+        practiceWordCount: wordCount,
+        materials: questions,
+        materialsUpdatedAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+    };
+}
+
+// ===== Firestoreの容量チェック =====
+        const estimatedDocument = {
+            ...lesson,
+            ...(isQuiz
+                ? {
+                    quizPassage: passage,
+                    quizQuestions: questions
+                }
+                : {
+                    practicePassage: passage,
+                    materials: questions
+                })
+
+        };
+
+        const estimatedBytes = new TextEncoder()
+            .encode(
+                JSON.stringify(estimatedDocument)
+            ).length;
+        if (estimatedBytes > 900000) {
+            throw new Error(
+                '教材データの容量が大きすぎます。\n' +
+                '本文や問題数を減らしてください。'
+            );
+
+        }
+
+// ===== 権限・画面の再確認 =====
+        if (
+            currentUser?.role !== 'admin' ||
+            !form.isConnected
+        ) {
+            return false;
+        }
+
+// ===== Firestoreへ保存 =====
+        await updateDoc(
+            lessonRef,
+            updateData
+        );
+
+// ===== 保存完了 =====
+        if (
+            form.isConnected &&
+            currentUser?.role === 'admin'
+        ) {
+            alert(
+                (isQuiz
+                    ? '確認テスト'
+                    : '教材') +
+                'を保存しました。\n\n' +
+
+                '登録問題数：' +
+                questions.length +
+                '問'
+            );
+
+        }
+        return true;
+    } catch (error) {
+        console.error('教材保存エラー:', error);
+        alert(
+            '保存に失敗しました。\n\n' +
+            error.message
+        );
+        return false;
+    } finally {
+        controlStates.forEach(item => {
+            item.control.disabled = item.disabled;
+        });
+        saveButton.textContent = originalButtonText;
+        if (backButton) {
+            backButton.disabled = false;
+        }
+    }
+}
+
+// ==========================================
+// ⑳ 英文の語数カウント
+// ==========================================
+
+function countLessonWords(text) {
+
+    const normalizedText = String(text ?? '').trim();
+
+    if (!normalizedText) {
+        return 0;
+    }
+
+    return normalizedText.split(/\s+/).length;
+
+}
+// ==========================================
+// ㉑ 生徒情報の取得
+// ==========================================
+
+async function getCourseStudents() {
+
+    if (currentUser?.role !== 'admin') {
+
+        throw new Error(
+            '管理者権限が必要です。'
+        );
+
+    }
+
+    // ===== Firestoreから生徒情報を取得 =====
+
+    const snapshot = await getDocs(
+
+        query(
+
+            collection(db, 'users'),
+
+            where('role', '==', 'user')
+
+        )
+
+    );
+
+    const students = [];
+
+    snapshot.forEach(userDoc => {
+
+        const user = userDoc.data();
+
+        students.push({
+
+            id: userDoc.id,
+
+            name: user.nickname ||
+                  user.username ||
+                  userDoc.id,
+
+            username: user.username ?? ''
+
+        });
+
+    });
+
+    // ===== 生徒ID順に並べ替え =====
+
+    students.sort((a, b) => {
+
+        return a.id.localeCompare(
+            b.id,
+            'ja',
+            { numeric: true }
+        );
+
+    });
+
+    return students;
+
+}
+
+// ==========================================
+// ㉒ コース割り当て管理画面
+// ==========================================
+
+async function renderCourseAssignmentAdmin(
+    courseId
+) {
+
+    if (currentUser?.role !== 'admin') {
+        return;
+    }
+
+    const adminId = currentUser.id;
+
+    const content = document.getElementById(
+        'content'
+    );
+
+    content.innerHTML = `
+
+        <div
+            class="card"
+            id="course-assignment-loading"
+        >
+            読み込み中...
+        </div>
+
+    `;
+
+    const loading = document.getElementById(
+        'course-assignment-loading'
+    );
+
+    try {
+
+        // ===== コース情報の取得 =====
+
+        const courseSnap = await getDoc(
+
+            doc(db, 'courses', courseId)
+
+        );
+
+        if (
+            !loading.isConnected ||
+            currentUser?.role !== 'admin' ||
+            currentUser.id !== adminId
+        ) {
+            return;
+        }
+
+        if (!courseSnap.exists()) {
+
+            alert('コースが見つかりません。');
+
+            renderCourseAdminHome();
+
+            return;
+
+        }
+
+        const course = courseSnap.data();
+
+
+        // ===== 生徒情報の取得 =====
+
+        const students = await getCourseStudents();
+
+
+        // ===== 割り当て情報の取得 =====
+
+        const assignmentSnapshot = await getDocs(
+
+            query(
+
+                collection(db, 'courseAssignments'),
+
+                where('courseId', '==', courseId)
+
+            )
+
+        );
+
+        if (
+            !loading.isConnected ||
+            currentUser?.role !== 'admin' ||
+            currentUser.id !== adminId
+        ) {
+            return;
+        }
+
+
+        // ===== 割り当て済み生徒ID =====
+
+        const assignedIds = new Set(
+
+            assignmentSnapshot.docs.map(
+                assignmentDoc =>
+                    assignmentDoc.data().userId
+            )
+
+        );
+
+
+        // ===== 生徒の分類 =====
+
+        const assignedStudents = students.filter(
+            student => assignedIds.has(student.id)
+        );
+
+        const unassignedStudents = students.filter(
+            student => !assignedIds.has(student.id)
+        );
+
+
+        // ===== 生徒情報が存在しない割り当て =====
+
+        const studentIds = new Set(
+            students.map(student => student.id)
+        );
+
+        const unknownIds = Array.from(
+            assignedIds
+        ).filter(
+            userId => !studentIds.has(userId)
+        );
+
+
+        // ===== 管理画面の表示 =====
+
+        content.innerHTML = `
+
+            <div
+                class="card"
+                id="course-assignment-header"
+            >
+
+                <button
+                    id="btn-back-assignment-admin"
+                >
+                    ← コース管理に戻る
+                </button>
+
+                <h2 style="
+                    color:#2c3e50;
+                    margin-top:20px;
+                ">
+                    ${escapeCourseHtml(course.name)}
+                </h2>
+
+                <p style="color:#666;">
+                    ${escapeCourseHtml(
+                        course.shortName ?? ''
+                    )}
+                </p>
+
+                <h3>生徒割り当て管理</h3>
+
+
+                <div style="
+                    display:grid;
+                    grid-template-columns:
+                        repeat(3, minmax(0, 1fr));
+                    gap:10px;
+                    margin:20px 0;
+                ">
+
+                    <div style="
+                        background:#f4f6f8;
+                        padding:15px;
+                        border-radius:8px;
+                        text-align:center;
+                    ">
+
+                        <div style="
+                            color:#666;
+                            font-size:13px;
+                        ">
+                            全生徒
+                        </div>
+
+                        <div style="
+                            color:#2c3e50;
+                            font-size:26px;
+                            font-weight:bold;
+                        ">
+                            ${students.length}名
+                        </div>
+
+                    </div>
+
+
+                    <div style="
+                        background:#eaf5ee;
+                        padding:15px;
+                        border-radius:8px;
+                        text-align:center;
+                    ">
+
+                        <div style="
+                            color:#666;
+                            font-size:13px;
+                        ">
+                            割り当て済み
+                        </div>
+
+                        <div style="
+                            color:#27834e;
+                            font-size:26px;
+                            font-weight:bold;
+                        ">
+                            ${assignedStudents.length}名
+                        </div>
+
+                    </div>
+
+
+                    <div style="
+                        background:#f4f6f8;
+                        padding:15px;
+                        border-radius:8px;
+                        text-align:center;
+                    ">
+
+                        <div style="
+                            color:#666;
+                            font-size:13px;
+                        ">
+                            未割り当て
+                        </div>
+
+                        <div style="
+                            color:#2c3e50;
+                            font-size:26px;
+                            font-weight:bold;
+                        ">
+                            ${unassignedStudents.length}名
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="card">
+
+                <h3>
+                    割り当て済みの生徒
+                    （${assignedStudents.length}名）
+                </h3>
+
+                <div
+                    id="assigned-course-student-list"
+                ></div>
+
+            </div>
+
+
+            <div class="card">
+
+                <h3>
+                    未割り当ての生徒
+                    （${unassignedStudents.length}名）
+                </h3>
+
+
+                <input
+                    type="text"
+                    id="course-student-search"
+                    placeholder="生徒名・生徒ID・ユーザー名で検索"
+                    style="
+                        width:100%;
+                        box-sizing:border-box;
+                        padding:12px;
+                        border:1px solid #d0d7dc;
+                        border-radius:6px;
+                        margin-bottom:15px;
+                    "
+                >
+
+
+                <label style="
+                    display:flex;
+                    align-items:center;
+                    gap:8px;
+                    margin-bottom:15px;
+                ">
+
+                    <input
+                        type="checkbox"
+                        id="select-all-course-students"
+                    >
+
+                    表示中の生徒をすべて選択
+
+                </label>
+
+
+                <div
+                    id="unassigned-course-student-list"
+                ></div>
+
+
+                <p
+                    id="selected-course-student-count"
+                    style="
+                        color:#2c3e50;
+                        font-weight:bold;
+                        margin-top:20px;
+                    "
+                >
+                    選択中：0名
+                </p>
+
+
+                <button
+                    id="btn-assign-course-students"
+                    disabled
+                    style="
+                        background:#2c3e50;
+                        color:white;
+                        border:none;
+                        border-radius:6px;
+                        padding:12px 24px;
+                        cursor:pointer;
+                    "
+                >
+                    選択した生徒に割り当てる
+                </button>
+
+            </div>
+
+
+            ${unknownIds.length > 0
+                ? `
+
+                    <div class="card">
+
+                        <h3 style="color:#c0392b;">
+                            生徒情報が見つからない割り当て
+                        </h3>
+
+                        <p>
+                            現在の生徒一覧に存在しない
+                            ユーザーの割り当てです。
+                        </p>
+
+                        <div
+                            id="unknown-course-student-list"
+                        ></div>
+
+                    </div>
+
+                `
+                : ''
+            }
+
+        `;
+
+
+        const header = document.getElementById(
+            'course-assignment-header'
+        );
+
+
+        // ===== 選択中の生徒ID =====
+
+        const selectedIds = new Set();
+
+
+        // ===== 割り当て済み一覧 =====
+
+        const assignedList = document.getElementById(
+            'assigned-course-student-list'
+        );
+
+        if (assignedStudents.length === 0) {
+
+            assignedList.innerHTML = `
+
+                <p style="color:#888;">
+                    割り当て済みの生徒はいません。
+                </p>
+
+            `;
+
+        }
+
+        assignedStudents.forEach(student => {
+
+            addAssignedCourseStudentCard(
+
+                assignedList,
+
+                courseId,
+
+                student
+
+            );
+
+        });
+
+
+        // ===== 未割り当て一覧 =====
+
+        const unassignedList = document.getElementById(
+            'unassigned-course-student-list'
+        );
+
+        const searchInput = document.getElementById(
+            'course-student-search'
+        );
+
+        const selectAll = document.getElementById(
+            'select-all-course-students'
+        );
+
+        const assignButton = document.getElementById(
+            'btn-assign-course-students'
+        );
+
+        const selectedCount = document.getElementById(
+            'selected-course-student-count'
+        );
+
+
+        // ===== 検索条件に一致する生徒 =====
+
+        function getVisibleStudents() {
+
+            const keyword = searchInput.value
+                .trim()
+                .toLowerCase();
+
+            return unassignedStudents.filter(
+                student => {
+
+                    return (
+
+                        student.id.toLowerCase()
+                            .includes(keyword) ||
+
+                        String(student.name)
+                            .toLowerCase()
+                            .includes(keyword) ||
+
+                        String(student.username ?? '')
+                            .toLowerCase()
+                            .includes(keyword)
+
+                    );
+
+                }
+            );
+
+        }
+
+
+        // ===== 選択人数の更新 =====
+
+        function updateSelection() {
+
+            selectedCount.textContent =
+
+                '選択中：' +
+                selectedIds.size +
+                '名';
+
+
+            assignButton.disabled =
+
+                selectedIds.size === 0 ||
+                courseAssignmentBusy;
+
+
+            assignButton.style.opacity =
+
+                assignButton.disabled
+                    ? '0.5'
+                    : '1';
+
+
+            assignButton.textContent =
+
+                '選択した ' +
+                selectedIds.size +
+                ' 名に割り当てる';
+
+
+            const visibleStudents =
+                getVisibleStudents();
+
+
+            const visibleSelectedCount =
+                visibleStudents.filter(
+                    student => selectedIds.has(
+                        student.id
+                    )
+                ).length;
+
+
+            selectAll.checked =
+
+                visibleStudents.length > 0 &&
+
+                visibleSelectedCount ===
+                    visibleStudents.length;
+
+
+            selectAll.indeterminate =
+
+                visibleSelectedCount > 0 &&
+
+                visibleSelectedCount <
+                    visibleStudents.length;
+
+
+            selectAll.disabled =
+
+                visibleStudents.length === 0 ||
+                courseAssignmentBusy;
+
+        }
+
+
+        // ===== 未割り当て一覧の描画 =====
+
+        function renderUnassignedStudents() {
+
+            unassignedList.innerHTML = '';
+
+            const visibleStudents =
+                getVisibleStudents();
+
+
+            if (visibleStudents.length === 0) {
+
+                unassignedList.innerHTML = `
+
+                    <p style="color:#888;">
+                        該当する生徒はいません。
+                    </p>
+
+                `;
+
+            }
+
+
+            visibleStudents.forEach(student => {
+
+                const row =
+                    document.createElement('div');
+
+                row.style.cssText = `
+
+                    border:1px solid #ddd;
+                    border-radius:6px;
+                    padding:12px;
+                    margin-bottom:8px;
+
+                `;
+
+
+                row.innerHTML = `
+
+                    <label style="
+                        display:flex;
+                        align-items:center;
+                        gap:12px;
+                        cursor:pointer;
+                    ">
+
+                        <input
+                            type="checkbox"
+                            class="course-student-checkbox"
+                        >
+
+                        <div>
+
+                            <strong>
+                                ${escapeCourseHtml(
+                                    student.name
+                                )}
+                            </strong>
+
+                            <div style="
+                                font-size:12px;
+                                color:#888;
+                                margin-top:4px;
+                            ">
+
+                                ID：
+                                ${escapeCourseHtml(
+                                    student.id
+                                )}
+
+                            </div>
+
+                        </div>
+
+                    </label>
+
+                `;
+
+
+                const checkbox = row.querySelector(
+                    '.course-student-checkbox'
+                );
+
+
+                checkbox.checked =
+                    selectedIds.has(student.id);
+
+
+                checkbox.disabled =
+                    courseAssignmentBusy;
+
+
+                checkbox.addEventListener(
+                    'change',
+                    () => {
+
+                        if (checkbox.checked) {
+
+                            selectedIds.add(
+                                student.id
+                            );
+
+                        } else {
+
+                            selectedIds.delete(
+                                student.id
+                            );
+
+                        }
+
+                        updateSelection();
+
+                    }
+                );
+
+
+                unassignedList.appendChild(row);
+
+            });
+
+
+            updateSelection();
+
+        }
+
+
+        // ===== 生徒検索 =====
+
+        searchInput.addEventListener(
+            'input',
+            renderUnassignedStudents
+        );
+
+
+        // ===== 表示中の生徒を全選択 =====
+
+        selectAll.addEventListener(
+            'change',
+            () => {
+
+                const checked = selectAll.checked;
+
+                getVisibleStudents().forEach(
+                    student => {
+
+                        if (checked) {
+
+                            selectedIds.add(
+                                student.id
+                            );
+
+                        } else {
+
+                            selectedIds.delete(
+                                student.id
+                            );
+
+                        }
+
+                    }
+                );
+
+                renderUnassignedStudents();
+
+            }
+        );
+
+
+        // ===== 一括割り当て =====
+
+        assignButton.addEventListener(
+            'click',
+            async () => {
+
+                if (courseAssignmentBusy) {
+                    return;
+                }
+
+                await assignCourseToStudents(
+
+                    courseId,
+
+                    Array.from(selectedIds),
+
+                    assignButton
+
+                );
+
+                if (assignButton.isConnected) {
+
+                    renderUnassignedStudents();
+
+                }
+
+            }
+        );
+
+
+        // ===== 不明な生徒の割り当て =====
+
+        const unknownList = document.getElementById(
+            'unknown-course-student-list'
+        );
+
+        if (unknownList) {
+
+            unknownIds.forEach(userId => {
+
+                addAssignedCourseStudentCard(
+
+                    unknownList,
+
+                    courseId,
+
+                    {
+                        id: userId,
+                        name: '生徒情報なし'
+                    }
+
+                );
+
+            });
+
+        }
+
+
+        // ===== 戻るボタン =====
+
+        document.getElementById(
+            'btn-back-assignment-admin'
+        ).addEventListener('click', () => {
+
+            if (courseAssignmentBusy) {
+
+                alert(
+                    '処理が終了するまでお待ちください。'
+                );
+
+                return;
+
+            }
+
+            renderCourseAdminHome();
+
+        });
+
+
+        // ===== 初期表示 =====
+
+        renderUnassignedStudents();
+
+
+    } catch (error) {
+
+        console.error(
+            'コース割り当て取得エラー:',
+            error
+        );
+
+        if (loading.isConnected) {
+
+            loading.textContent =
+
+                '読み込みに失敗しました：' +
+
+                error.message;
+
+        } else if (
+            currentUser?.role === 'admin' &&
+            currentUser.id === adminId &&
+            document.getElementById(
+                'course-assignment-header'
+            )
+        ) {
+
+            alert(
+                '割り当て画面の表示に失敗しました。\n' +
+                error.message
+            );
+
+        }
+
+    }
+
+}
+
+// ==========================================
+// ㉓ 割り当て済み生徒カード
+// ==========================================
+
+function addAssignedCourseStudentCard(
+    list,
+    courseId,
+    student
+) {
+
+    const card = document.createElement('div');
+
+    card.style.cssText = `
+
+        display:flex;
+        align-items:center;
+        justify-content:space-between;
+        flex-wrap:wrap;
+        gap:12px;
+        border:1px solid #ddd;
+        border-radius:6px;
+        padding:12px;
+        margin-bottom:8px;
+
+    `;
+
+
+    card.innerHTML = `
+
+        <div>
+
+            <strong>
+
+                ${escapeCourseHtml(
+                    student.name
+                )}
+
+            </strong>
+
+
+            <div style="
+                font-size:12px;
+                color:#888;
+                margin-top:4px;
+            ">
+
+                ID：
+
+                ${escapeCourseHtml(
+                    student.id
+                )}
+
+            </div>
+
+        </div>
+
+
+        <button
+            class="btn-remove-course-assignment"
+            style="
+                background:#dc3545;
+                color:white;
+                border:none;
+                border-radius:6px;
+                padding:8px 16px;
+                cursor:pointer;
+            "
+        >
+
+            割り当て解除
+
+        </button>
+
+    `;
+
+
+    const removeButton = card.querySelector(
+        '.btn-remove-course-assignment'
+    );
+
+
+    removeButton.addEventListener(
+        'click',
+        async () => {
+
+            await removeCourseAssignment(
+
+                courseId,
+
+                student.id,
+
+                student.name,
+
+                removeButton
+
+            );
+
+        }
+    );
+
+
+    list.appendChild(card);
+
+}
+
+// ==========================================
+// ㉔ コース割り当てIDの生成
+// ==========================================
+
+function createCourseAssignmentId(
+    courseId,
+    userId
+) {
+
+    return (
+
+        encodeURIComponent(String(courseId))
+
+            .replace(/_/g, '%5F')
+
+        + '__' +
+
+        encodeURIComponent(String(userId))
+
+            .replace(/_/g, '%5F')
+
+    );
+
+}
+
+// ==========================================
+// ㉕ 生徒へのコース割り当て
+// ==========================================
+
+let courseAssignmentBusy = false;
+
+
+async function assignCourseToStudents(
+    courseId,
+    userIds,
+    button
+) {
+
+    // ===== 管理者権限確認 =====
+
+    if (currentUser?.role !== 'admin') {
+
+        alert('管理者権限が必要です。');
+
+        return;
+
+    }
+
+
+    if (
+        courseAssignmentBusy ||
+        button.disabled ||
+        !button.isConnected
+    ) {
+        return;
+    }
+
+
+    // ===== 選択された生徒ID =====
+
+    const selectedIds = Array.from(
+        new Set(userIds)
+    );
+
+
+    if (selectedIds.length === 0) {
+
+        alert('生徒を選択してください。');
+
+        return;
+
+    }
+
+
+    // ===== 割り当て確認 =====
+
+    const confirmed = confirm(
+
+        '選択した ' +
+
+        selectedIds.length +
+
+        ' 名の生徒にコースを割り当てますか？'
+
+    );
+
+
+    if (!confirmed) {
+        return;
+    }
+
+
+    // ===== 二重実行防止 =====
+
+    courseAssignmentBusy = true;
+
+    button.disabled = true;
+
+    const originalText = button.textContent;
+
+    button.textContent = '割り当て中...';
+
+    const adminId = currentUser.id;
+
+
+    // ===== 操作中の入力制限 =====
+
+    const controls = Array.from(
+
+        document.querySelectorAll(
+
+            '#course-student-search, ' +
+
+            '#select-all-course-students, ' +
+
+            '.course-student-checkbox, ' +
+
+            '.btn-remove-course-assignment, ' +
+
+            '#btn-back-assignment-admin'
+
+        )
+
+    );
+
+
+    const controlStates = controls.map(
+        control => ({
+
+            control: control,
+
+            disabled: control.disabled
+
+        })
+    );
+
+
+    controls.forEach(control => {
+
+        control.disabled = true;
+
+    });
+
+
+    let assignedCount = 0;
+
+    let skippedCount = 0;
+
+    let failedCount = 0;
+
+    let shouldRefresh = false;
+
+
+    try {
+
+        // ===== コースの存在確認 =====
+
+        const courseSnap = await getDoc(
+
+            doc(db, 'courses', courseId)
+
+        );
+
+
+        if (!courseSnap.exists()) {
+
+            throw new Error(
+                '対象のコースが見つかりません。'
+            );
+
+        }
+
+
+        // ===== 最新の生徒情報を取得 =====
+
+        const students = await getCourseStudents();
+
+
+        const validStudentIds = new Set(
+
+            students.map(
+                student => student.id
+            )
+
+        );
+
+
+        // ===== 現在の割り当て情報 =====
+
+        const assignmentSnapshot = await getDocs(
+
+            query(
+
+                collection(
+                    db,
+                    'courseAssignments'
+                ),
+
+                where(
+                    'courseId',
+                    '==',
+                    courseId
+                )
+
+            )
+
+        );
+
+
+        const assignedIds = new Set(
+
+            assignmentSnapshot.docs.map(
+
+                assignmentDoc =>
+                    assignmentDoc.data().userId
+
+            )
+
+        );
+
+
+        // ===== 生徒ごとに割り当て =====
+
+        for (const userId of selectedIds) {
+
+            if (
+                currentUser?.role !== 'admin' ||
+                currentUser.id !== adminId ||
+                !button.isConnected
+            ) {
+
+                break;
+
+            }
+
+
+            // ===== 有効な生徒か確認 =====
+
+            if (!validStudentIds.has(userId)) {
+
+                failedCount++;
+
+                continue;
+
+            }
+
+
+            // ===== 重複割り当て防止 =====
+
+            if (assignedIds.has(userId)) {
+
+                skippedCount++;
+
+                continue;
+
+            }
+
+
+            try {
+
+                const assignmentId =
+                    createCourseAssignmentId(
+
+                        courseId,
+
+                        userId
+
+                    );
+
+
+                const assignmentRef = doc(
+
+                    db,
+
+                    'courseAssignments',
+
+                    assignmentId
+
+                );
+
+
+                const assignmentSnap =
+                    await getDoc(assignmentRef);
+
+
+                if (assignmentSnap.exists()) {
+
+                    skippedCount++;
+
+                    continue;
+
+                }
+
+
+                // ===== 権限・画面の再確認 =====
+
+                if (
+                    currentUser?.role !== 'admin' ||
+                    currentUser.id !== adminId ||
+                    !button.isConnected
+                ) {
+
+                    break;
+
+                }
+
+
+                // ===== Firestoreへ保存 =====
+
+                await setDoc(
+
+                    assignmentRef,
+
+                    {
+
+                        courseId: courseId,
+
+                        userId: userId,
+
+                        assignedBy: adminId,
+
+                        assignedAt: serverTimestamp()
+
+                    }
+
+                );
+
+
+                assignedIds.add(userId);
+
+                assignedCount++;
+
+
+            } catch (error) {
+
+                console.error(
+
+                    'コース割り当てエラー:',
+
+                    userId,
+
+                    error
+
+                );
+
+                failedCount++;
+
+            }
+
+        }
+
+
+        // ===== 割り当て結果 =====
+
+        if (
+            button.isConnected &&
+            currentUser?.role === 'admin' &&
+            currentUser.id === adminId
+        ) {
+
+            const remainingCount =
+
+                selectedIds.length -
+
+                assignedCount -
+
+                skippedCount -
+
+                failedCount;
+
+
+            alert(
+
+                'コース割り当て処理が終了しました。\n\n' +
+
+                '新規割り当て：' +
+                assignedCount + '名\n' +
+
+                '割り当て済み：' +
+                skippedCount + '名\n' +
+
+                '失敗：' +
+                failedCount + '名\n' +
+
+                '未処理：' +
+                remainingCount + '名'
+
+            );
+
+
+            shouldRefresh = true;
+
+        }
+
+
+    } catch (error) {
+
+        console.error(
+
+            'コース割り当て処理エラー:',
+
+            error
+
+        );
+
+
+        if (
+            button.isConnected &&
+            currentUser?.role === 'admin' &&
+            currentUser.id === adminId
+        ) {
+
+            alert(
+
+                'コースの割り当てに失敗しました。\n\n' +
+
+                error.message
+
+            );
+
+
+            shouldRefresh = true;
+
+        }
+
+
+    } finally {
+
+        courseAssignmentBusy = false;
+
+
+        controlStates.forEach(item => {
+
+            item.control.disabled =
+                item.disabled;
+
+        });
+
+
+        button.disabled = false;
+
+        button.textContent = originalText;
+
+    }
+
+
+    // ===== 管理画面を再表示 =====
+
+    if (
+        shouldRefresh &&
+        button.isConnected &&
+        currentUser?.role === 'admin' &&
+        currentUser.id === adminId
+    ) {
+
+        await renderCourseAssignmentAdmin(
+
+            courseId
+
+        );
+
+    }
+
+}
+
+// ==========================================
+// ㉖ コース割り当て解除
+// ==========================================
+
+async function removeCourseAssignment(
+    courseId,
+    userId,
+    studentName,
+    button
+) {
+
+    // ===== 管理者権限確認 =====
+
+    if (currentUser?.role !== 'admin') {
+
+        alert('管理者権限が必要です。');
+
+        return;
+
+    }
+
+
+    if (
+        courseAssignmentBusy ||
+        button.disabled ||
+        !button.isConnected
+    ) {
+
+        return;
+
+    }
+
+
+    // ===== 解除確認 =====
+
+    const confirmed = confirm(
+
+        studentName +
+
+        ' さんのコース割り当てを解除しますか？\n\n' +
+
+        'この生徒はコースを利用できなくなります。\n\n' +
+
+        'ただし、以下のデータは削除されません。\n' +
+
+        '・学習進捗\n' +
+
+        '・確認テスト受験履歴\n' +
+
+        '・累計学習語数\n\n' +
+
+        '再度割り当てることで学習を再開できます。'
+
+    );
+
+
+    if (!confirmed) {
+
+        return;
+
+    }
+
+
+    // ===== 二重実行防止 =====
+
+    courseAssignmentBusy = true;
+
+    button.disabled = true;
+
+    const originalText = button.textContent;
+
+    button.textContent = '解除中...';
+
+    const adminId = currentUser.id;
+
+
+    // ===== 操作中の入力制限 =====
+
+    const controls = Array.from(
+
+        document.querySelectorAll(
+
+            '#course-student-search, ' +
+
+            '#select-all-course-students, ' +
+
+            '.course-student-checkbox, ' +
+
+            '#btn-assign-course-students, ' +
+
+            '.btn-remove-course-assignment, ' +
+
+            '#btn-back-assignment-admin'
+
+        )
+
+    ).filter(
+
+        control => control !== button
+
+    );
+
+
+    const controlStates = controls.map(
+        control => ({
+
+            control: control,
+
+            disabled: control.disabled
+
+        })
+    );
+
+
+    controls.forEach(control => {
+
+        control.disabled = true;
+
+    });
+
+
+    let shouldRefresh = false;
+
+
+    try {
+
+        // ===== 割り当て情報の取得 =====
+
+        const snapshot = await getDocs(
+
+            query(
+
+                collection(
+                    db,
+                    'courseAssignments'
+                ),
+
+                where(
+                    'courseId',
+                    '==',
+                    courseId
+                )
+
+            )
+
+        );
+
+
+        // ===== 権限・画面の再確認 =====
+
+        if (
+            currentUser?.role !== 'admin' ||
+            currentUser.id !== adminId ||
+            !button.isConnected
+        ) {
+
+            return;
+
+        }
+
+
+        // ===== 解除対象の取得 =====
+
+        const targets = snapshot.docs.filter(
+
+            assignmentDoc =>
+
+                assignmentDoc.data().userId === userId
+
+        );
+
+
+        if (targets.length === 0) {
+
+            alert(
+                '割り当てはすでに解除されています。'
+            );
+
+            shouldRefresh = true;
+
+        } else {
+
+
+
+// ===== 割り当て情報のみ削除 =====
+            for (const assignmentDoc of targets) {
+                if (
+                    currentUser?.role !== 'admin' ||
+                    currentUser.id !== adminId ||
+                    !button.isConnected
+                ) {
+
+                    return;
+
+                }
+
+
+                await deleteDoc(
+
+                    doc(
+
+                        db,
+
+                        'courseAssignments',
+
+                        assignmentDoc.id
+
+                    )
+
+                );
+
+            }
+
+
+            
+// ===== 解除完了 =====
+            if (
+                button.isConnected &&
+                currentUser?.role === 'admin' &&
+                currentUser.id === adminId
+            ) {
+                alert(
+                    'コースの割り当てを解除しました。\n\n' +
+                    '学習進捗・受験履歴・累計語数は保持されています。'
+                );
+                shouldRefresh = true;
+            }
+        }
+
+
+    } catch (error) {
+        console.error(
+            'コース割り当て解除エラー:',
+            error
+        );
+
+        if (
+            button.isConnected &&
+            currentUser?.role === 'admin' &&
+            currentUser.id === adminId
+        ) {
+            alert(
+                '割り当ての解除に失敗しました。\n\n' +
+                error.message
+            );
+
+            shouldRefresh = true;
+        }
+
+
+    } finally {
+        courseAssignmentBusy = false;
+        controlStates.forEach(item => {
+            item.control.disabled =
+                item.disabled;
+        });
+        button.disabled = false;
+        button.textContent = originalText;
+    }
+
+
+    
+// ===== 管理画面を再表示 =====
+    if (
+        shouldRefresh &&
+        button.isConnected &&
+        currentUser?.role === 'admin' &&
+        currentUser.id === adminId
+    ) {
+        await renderCourseAssignmentAdmin(
+            courseId
+        );
+    }
+}
+
+
+
 
 
 function renderActivityAdmin() {
