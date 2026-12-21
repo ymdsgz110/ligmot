@@ -2939,6 +2939,7 @@ async function renderLessonContentAdmin(
             renderLessonAdminHome(courseId);
             return;
         }
+
         // ===== 保存済み教材の取得 =====
         const passageField = isQuiz
             ? 'quizPassage'
@@ -2982,6 +2983,7 @@ async function renderLessonContentAdmin(
                     outline:2px solid #0f766e;
                     outline-offset:1px;
                 }
+
                 @media (max-width:800px) {
                     #lesson-content-form .lesson-passage-grid {
                         grid-template-columns:minmax(0,1fr);
@@ -5881,6 +5883,7 @@ async function removeCourseAssignment(
             }
         }
 
+
     } catch (error) {
         console.error(
             'コース割り当て解除エラー:',
@@ -7903,6 +7906,11 @@ function renderLessonAttemptHistory(
         item => item.lessonId === lessonId
     );
 
+    // ===== 現在登録されている教材情報 =====
+    const currentLesson = context.lessons?.find(
+        item => item.id === lessonId
+    ) || null;
+
     if (!student || !lesson) {
         alert('学習履歴が見つかりません。');
         return;
@@ -8039,10 +8047,8 @@ function renderLessonAttemptHistory(
         'lesson-attempt-history-list'
     );
 
-
     // ===== 所要時間の整形 =====
     function formatDuration(value) {
-
         if (
             value === null ||
             value === undefined
@@ -8121,9 +8127,7 @@ function renderLessonAttemptHistory(
 
         // ===== 履歴テーブル =====
         let html = `
-
             <div style="overflow-x:auto;">
-
                 <table style="
                     width:100%;
                     border-collapse:collapse;
@@ -8174,7 +8178,6 @@ function renderLessonAttemptHistory(
 
                             : '―';
 
-
             const resultColor =
                 mode === 'practice' ||
                 attempt.passed === true
@@ -8182,11 +8185,8 @@ function renderLessonAttemptHistory(
                     ? '#27834e'
 
                     : attempt.passed === false
-
                         ? '#c0392b'
-
                         : '#888';
-
 
             html += `
 
@@ -8246,7 +8246,7 @@ function renderLessonAttemptHistory(
                 </tr>
                 <tr>
                     <td colspan="8" style="padding:0 10px 14px;">
-                        ${createCourseStoredAnswerReview(attempt)}
+                        ${createCourseStoredAnswerReview(attempt, currentLesson)}
                     </td>
                 </tr>
             `;
@@ -8262,7 +8262,8 @@ function renderLessonAttemptHistory(
         ? createCourseWpmPanel(attempts, mode === 'practice' ? '学習演習のWPM推移' : '確認テストのWPM推移')
         : ''
 ) + html;
-
+        // ===== 履歴の復習パネルを初期化 =====
+        initializeCourseStoredAnswerReviews(list);
 }
 
     document.getElementById(
@@ -8285,17 +8286,11 @@ function renderLessonAttemptHistory(
     ).addEventListener('click', () => {
 
         renderStudentCourseProgress(
-
             context,
-
             userId,
-
             filterMode
-
         );
-
     });
-
 
     // ===== 初期表示 =====
     renderHistory('quiz');
@@ -11040,7 +11035,6 @@ async function renderStudentLessonHistory(
         >
 
             <h2>学習履歴</h2>
-
             <p>学習履歴を読み込み中...</p>
 
         </div>
@@ -11052,7 +11046,6 @@ async function renderStudentLessonHistory(
     );
 
     try {
-
         const data = await getStudentCourseData(
             courseId,
             userId
@@ -11359,7 +11352,6 @@ async function renderStudentLessonHistory(
 
         // ===== 所要時間の表示 =====
         const formatDuration = value => {
-
             if (
                 value === null ||
                 value === undefined ||
@@ -11369,7 +11361,6 @@ async function renderStudentLessonHistory(
             }
 
             const number = Number(value);
-
             if (
                 !Number.isFinite(number) ||
                 number < 0
@@ -11378,7 +11369,6 @@ async function renderStudentLessonHistory(
             }
 
             const seconds = Math.floor(number);
-
             const minutes = Math.floor(
                 seconds / 60
             );
@@ -11387,7 +11377,6 @@ async function renderStudentLessonHistory(
                 seconds % 60;
 
             return `${minutes}分${remainingSeconds}秒`;
-
         };
 
         // ===== 履歴表示処理 =====
@@ -11405,27 +11394,20 @@ async function renderStudentLessonHistory(
                 mode === 'practice';
 
             practiceButton.style.background =
-
                 isPractice ? '#2c3e50' : '#fff';
 
             practiceButton.style.color =
-
                 isPractice ? '#fff' : '#2c3e50';
 
             quizButton.style.background =
-
                 isPractice ? '#fff' : '#2c3e50';
 
             quizButton.style.color =
-
                 isPractice ? '#2c3e50' : '#fff';
 
             const records = [
-
                 ...(isPractice
-
                     ? practiceAttempts
-
                     : quizAttempts)
 
             ];
@@ -11487,17 +11469,12 @@ records.forEach((record, index) => {
                 const resultColor =
 
                     isPractice || passed
-
                         ? '#27834e'
-
                         : '#c0392b';
 
                 const resultBackground =
-
                     isPractice || passed
-
                         ? '#e7f3e9'
-
                         : '#fde8e7';
 
                 const scoreNumber =
@@ -11516,10 +11493,8 @@ records.forEach((record, index) => {
 
                 const correctCount =
                     Number(record.correctCount || 0);
-
                 const totalQuestions =
                     Number(record.totalQuestions || 0);
-
                 const card =
                     document.createElement('div');
 
@@ -11605,25 +11580,22 @@ ${record.lessonType === 'reading' || typeof record.wpm === 'number' ? `
     <p><strong>英文語数：</strong>${escapeCourseHtml(record.wordCount ?? '―')}語</p>
     <p><strong>WPM：</strong><span style="font-size:20px;font-weight:800;color:#2c3e50;">${typeof record.wpm === 'number' ? record.wpm.toFixed(1) : '―'}</span></p>
 ` : ''}
-${createCourseStoredAnswerReview(record)}
+${createCourseStoredAnswerReview(record, lesson)}
 
                 `;
 
                 list.appendChild(card);
-
             });
-
+        // ===== 履歴の復習パネルを初期化 =====
+            initializeCourseStoredAnswerReviews(list);
         };
 
         // ===== 履歴の切り替え =====
         practiceButton.addEventListener('click', () => {
-
             renderHistory('practice');
-
         });
 
         quizButton.addEventListener('click', () => {
-
             renderHistory('quiz');
 
         });
@@ -12225,7 +12197,6 @@ function getStudentLessonStatus(status) {
 // ㊻ 生徒側レッスン教材情報の取得
 // ==========================================
 function getStudentLessonContentInfo(lesson) {
-
     const isReading =
         lesson.lessonType === 'reading';
 
@@ -12441,6 +12412,10 @@ if (!loading.isConnected || currentUser?.role !== 'user' || currentUser.id !== u
             passage: String(
                 (isQuiz ? lesson.quizPassage : lesson.practicePassage) || ''
             ),
+            translation: lesson.lessonType === 'reading'
+                ? String(
+                    (isQuiz ? lesson.quizTranslation : lesson.practiceTranslation) || ''
+                ) : '',
             wordCount: isQuiz
                 ? contentInfo.quizWords
                 : contentInfo.practiceWords,
@@ -12751,17 +12726,11 @@ function renderCoursePracticeScreen() {
             #course-practice-screen .cp-pane {
 
                 background:#fff;
-
                 border:1px solid #dce1e5;
-
                 border-radius:10px;
-
                 padding:20px;
-
                 box-sizing:border-box;
-
                 min-width:0;
-
             }
 
             #course-practice-screen .cp-reading-pane {
@@ -12773,175 +12742,187 @@ function renderCoursePracticeScreen() {
             }
 
             #course-practice-screen .cp-question-pane {
-
                 height:65vh;
-
                 min-height:300px;
-
                 overflow-y:auto;
-
                 overscroll-behavior:contain;
-
             }
 
             #course-practice-screen .cp-option {
-
                 display:block;
-
                 width:100%;
-
                 padding:15px;
-
                 margin:10px 0;
-
                 background:white;
-
                 color:#2c3e50;
-
                 border:1px solid #cbd5e1;
-
                 border-radius:8px;
-
                 text-align:left;
-
                 font-size:16px;
-
                 line-height:1.6;
-
                 cursor:pointer;
-
                 overflow-wrap:anywhere;
-
                 box-sizing:border-box;
 
             }
 
             #course-practice-screen .cp-option:hover:not(:disabled) {
-
                 background:#f0f4f8;
 
             }
 
             #course-practice-screen .cp-option.cp-selected {
-
                 background:#e7eef5;
-
                 border:2px solid #2c3e50;
 
             }
 
             #course-practice-screen .cp-option.cp-correct {
-
                 background:#e7f3e9;
-
                 border:2px solid #27834e;
-
                 color:#27834e;
-
             }
 
             #course-practice-screen .cp-option.cp-wrong {
-
                 background:#fde8e7;
-
                 border:2px solid #c0392b;
-
                 color:#c0392b;
-
             }
 
             #course-practice-screen .cp-token {
-
                 background:white;
-
                 color:#2c3e50;
-
                 border:1px solid #aab7c4;
-
                 border-radius:6px;
-
                 padding:10px 14px;
-
                 font-size:16px;
-
                 cursor:pointer;
-
                 overflow-wrap:anywhere;
-
                 max-width:100%;
-
             }
 
             #course-practice-screen .cp-token:disabled {
-
                 opacity:0.4;
-
                 cursor:not-allowed;
 
             }
 
             #course-practice-screen .cp-main-button {
-
                 width:100%;
-
                 background:#2c3e50;
-
                 color:white;
-
                 border:none;
-
                 border-radius:8px;
-
                 padding:14px;
-
                 font-size:16px;
-
                 font-weight:bold;
-
                 cursor:pointer;
-
                 margin-top:16px;
-
             }
 
             #course-practice-screen .cp-main-button:disabled {
-
                 opacity:0.4;
-
                 cursor:not-allowed;
+            }
 
+            /* ===== 日本語訳タブ ===== */
+            #course-practice-screen .cp-tab-container {
+                display:flex;
+                flex-direction:column;
+                height:65vh;
+                min-height:300px;
+                background:#fff;
+                border:1px solid #dce1e5;
+                border-radius:10px;
+                overflow:hidden;
+                box-sizing:border-box;
+                min-width:0;
+            }
+            #course-practice-screen .cp-tab-header {
+                display:flex;
+                flex-shrink:0;
+                background:#f4f6f8;
+                border-bottom:1px solid #dce1e5;
+            }
+            #course-practice-screen .cp-tab-button {
+                flex:1;
+                min-width:0;
+                margin:0;
+                padding:14px 8px;
+                background:#f4f6f8;
+                color:#60758a;
+                border:none;
+                border-radius:0;
+                font-size:15px;
+                font-weight:bold;
+                cursor:pointer;
+                transition:background 0.2s,color 0.2s;
+            }
+            #course-practice-screen .cp-tab-button:hover:not(:disabled):not(.cp-tab-active) {
+                background:#e7eef5;
+            }
+            #course-practice-screen .cp-tab-button.cp-tab-active {
+                background:#2c3e50;
+                color:#fff;
+            }
+            #course-practice-screen #btn-course-translation-tab.cp-tab-active {
+                background:#0f766e;
+                color:#fff;
+            }
+            #course-practice-screen .cp-tab-button:disabled {
+                background:#e5e7eb;
+                color:#9ca3af;
+                cursor:not-allowed;
+                opacity:1;
+            }
+            #course-practice-screen .cp-tab-content {
+                flex:1;
+                min-height:0;
+                min-width:0;
+                height:auto;
+                overflow-y:auto;
+                overscroll-behavior:contain;
+                padding:20px;
+                box-sizing:border-box;
+                border:none;
+                border-radius:0;
+            }
+            #course-practice-screen .cp-tab-content[hidden] {
+                display:none !important;
+            }
+            #course-practice-screen .cp-translation-text {
+                white-space:pre-wrap;
+                font-size:15px;
+                line-height:1.8;
+                color:#263442;
+                overflow-wrap:anywhere;
             }
 
             @media(max-width:800px) {
+                #course-practice-screen .cp-tab-container {
+                    height:60vh;
+                    min-height:280px;
+                }
+            }
 
+            @media(max-width:800px) {
                 #course-practice-screen .cp-layout {
-
                     grid-template-columns:minmax(0,1fr);
-
                 }
 
                 #course-practice-screen .cp-reading-pane {
-
                     height:38vh;
-
                     min-height:180px;
-
                 }
 
                 #course-practice-screen .cp-question-pane {
-
                     height:auto;
-
                     min-height:0;
-
                     overflow:visible;
-
                 }
-
             }
 
         </style>
-
 
         <div id="course-practice-screen">
 
@@ -13142,12 +13123,67 @@ function renderCoursePracticeScreen() {
 
                 ` : ''}
 
-                <div
-                    id="course-practice-question-pane"
-                    class="cp-pane ${isReading
-                        ? 'cp-question-pane'
-                        : ''}"
-                ></div>
+                                ${isReading ? `
+                    <div class="cp-tab-container">
+                        <div
+                            class="cp-tab-header"
+                            role="group"
+                            aria-label="表示内容の切り替え"
+                        >
+                            <button
+                                type="button"
+                                id="btn-course-question-tab"
+                                class="cp-tab-button cp-tab-active"
+                                aria-pressed="true"
+                                aria-controls="course-practice-question-pane"
+                            >
+                                ${session.mode === 'quiz' ? '設問' : '設問・解説'}
+                            </button>
+                            <button
+                                type="button"
+                                id="btn-course-translation-tab"
+                                class="cp-tab-button"
+                                aria-pressed="false"
+                                aria-controls="course-practice-translation-pane"
+                                title="全問の採点終了後に閲覧できます"
+                                disabled
+                            >
+                                🔒 日本語訳
+                            </button>
+                        </div>
+                        <div
+                            id="course-practice-question-pane"
+                            class="cp-tab-content"
+                        ></div>
+                        <div
+                            id="course-practice-translation-pane"
+                            class="cp-tab-content"
+                            hidden
+                        >
+                            <h3 style="
+                                color:#0f766e;
+                                margin:0 0 14px;
+                                font-size:18px;
+                            ">
+                                日本語訳
+                            </h3>
+                            <hr style="
+                                border:none;
+                                border-top:1px solid #dce1e5;
+                                margin:0 0 16px;
+                            ">
+                            <div
+                                id="course-practice-translation-text"
+                                class="cp-translation-text"
+                            ></div>
+                        </div>
+                    </div>
+                ` : `
+                    <div
+                        id="course-practice-question-pane"
+                        class="cp-pane"
+                    ></div>
+                `}
 
             </div>
 
@@ -13166,8 +13202,8 @@ function renderCoursePracticeScreen() {
         cancelCoursePractice
     );
 
+    initializeCourseTranslationTabs(session);
     renderCoursePracticeQuestion();
-
 }
 
 // ==========================================
@@ -13750,9 +13786,7 @@ function renderCourseAnswerInput() {
 // 53. コース学習演習の解答確定・即時採点
 // ==========================================
 function submitCoursePracticeAnswer() {
-
     const session = coursePracticeSession;
-
     if (
         !session ||
         session.submitted ||
@@ -13766,7 +13800,6 @@ function submitCoursePracticeAnswer() {
 
     const question =
         session.questions[session.currentIndex];
-
     const submitButton = document.getElementById(
         'btn-submit-course-answer'
     );
@@ -13872,35 +13905,25 @@ if (session.mode === 'quiz') {
     }
 
     // ===== 解答結果を保存（メモリ上） =====
-
     session.answers.push({
-
         questionNumber:
             session.currentIndex + 1,
 
         type: question.type,
-
         question: question.question,
-
         userAnswer: Array.isArray(userAnswer)
-
             ? [...userAnswer]
-
             : userAnswer,
-
         correctAnswer: Array.isArray(
             question.correctAnswer
         )
 
             ? [...question.correctAnswer]
-
             : question.correctAnswer,
 
         userAnswerText: formatCourseAnswer(
-
             question,
             userAnswer
-
         ),
 
         correctAnswerText: formatCourseAnswer(
@@ -14149,21 +14172,18 @@ feedback.innerHTML = `
     </button>
 
 `;
-    document.getElementById(
+        document.getElementById(
         'btn-next-course-question'
     ).addEventListener(
         'click',
         nextCoursePracticeQuestion
     );
-
+    // ===== 日本語訳の閲覧状態を更新 =====
+    updateCourseTranslationAccess(session);
     feedback.scrollIntoView({
-
         behavior:'smooth',
-
         block:'nearest'
-
     });
-
 }
 
 // ==========================================
@@ -14331,28 +14351,19 @@ function nextCoursePracticeQuestion() {
     }
 
     // ===== 最後の問題 =====
-
     if (
         session.currentIndex >=
         session.questions.length - 1
     ) {
-
         finishCoursePractice();
-
         return;
-
     }
 
     // ===== 次の問題 =====
-
     session.currentIndex++;
-
     session.selectedAnswer = null;
-
     session.reorderSelection = [];
-
     session.submitted = false;
-
     renderCoursePracticeQuestion();
 
 }
@@ -14761,9 +14772,7 @@ function renderCoursePracticeResult() {
 
 
             <!-- ===== 学習データ ===== -->
-
             <div class="card">
-
                 <h2 style="
                     color:#2c3e50;
                     margin-top:0;
@@ -14845,7 +14854,6 @@ function renderCoursePracticeResult() {
                 ${isReading ? `
 
                     <!-- ===== WPM ===== -->
-
                     <div style="
                         background:#eef3f8;
                         border:1px solid #cbd5e1;
@@ -14930,7 +14938,6 @@ function renderCoursePracticeResult() {
 
 
             <!-- ===== 解答結果一覧 ===== -->
-
             <div class="card">
 
                 <h2 style="
@@ -15087,7 +15094,7 @@ function renderCoursePracticeResult() {
                 >
                     解答・解説を見直す
                 </button>
-
+                ${createCourseTranslationReviewButtonHtml(session)}
                 <button
                     type="button"
                     id="btn-retry-course-practice"
@@ -15254,15 +15261,17 @@ if (quizButton && session.quizReady) {
 
     });
 
-applyCourseSaveControls(session);
-
+    // ===== 日本語訳閲覧ボタン =====
+    bindCourseTranslationReviewButton(session);
+    applyCourseSaveControls(session);
 }
 
 // ==========================================
 // 63. コース学習演習の解答見直し
 // ==========================================
 function renderCourseAnswerReview(
-    targetIndex = null
+    targetIndex = null,
+    initialTab = 'question'
 ) {
 
     const session = coursePracticeSession;
@@ -15431,21 +15440,14 @@ function renderCourseAnswerReview(
 
                     const question =
                         session.questions[index];
-
                     const resultColor =
-
                         answer.isCorrect
-
                             ? '#27834e'
-
                             : '#c0392b';
 
                     const resultBackground =
-
                         answer.isCorrect
-
                             ? '#e7f3e9'
-
                             : '#fde8e7';
 
                     return `
@@ -15493,7 +15495,6 @@ function renderCourseAnswerReview(
                                     ${answer.isCorrect
 
                                         ? '○ 正解'
-
                                         : '× 不正解'
 
                                     }
@@ -15562,14 +15563,10 @@ function renderCourseAnswerReview(
                                                 }
 
                                             </div>
-
                                         `
                                     ).join('')}
-
                                 </div>
-
                             ` : ''}
-
 
                             <div style="
                                 background:${resultBackground};
@@ -15703,8 +15700,17 @@ function renderCourseAnswerReview(
         renderCoursePracticeResult
     );
 
-    // ===== 指定問題へスクロール =====
+    // ===== 文章読解タイプの復習画面 =====
+    if (isReading) {
+        initializeCourseAnswerReviewLayout(
+            session,
+            targetIndex,
+            initialTab
+        );
+        return;
+    }
 
+    // ===== 指定問題へスクロール =====
     if (
         Number.isInteger(targetIndex) &&
         targetIndex >= 0 &&
@@ -15712,17 +15718,13 @@ function renderCourseAnswerReview(
     ) {
 
         const target = document.getElementById(
-
             `course-review-question-${targetIndex}`
 
         );
 
         if (target) {
-
             target.scrollIntoView({
-
                 behavior:'smooth',
-
                 block:'start'
 
             });
@@ -16340,6 +16342,7 @@ function renderCourseQuizResult() {
                 >
                     解答・解説を見直す
                 </button>
+                ${createCourseTranslationReviewButtonHtml(session)}
                 <button
                     type="button"
                     id="btn-quiz-retry"
@@ -16463,8 +16466,9 @@ function renderCourseQuizResult() {
             document.getElementById('course-quiz-result-header')
         );
     }
-
-applyCourseSaveControls(session);
+    // ===== 日本語訳閲覧ボタン =====
+    bindCourseTranslationReviewButton(session);
+    applyCourseSaveControls(session);
 
 }
 
@@ -16920,17 +16924,1548 @@ function createCourseWpmPanel(records, title = 'WPM推移') {
 // ==========================================
 // 84. 保存済み解答詳細のHTML生成
 // ==========================================
-function createCourseStoredAnswerReview(record) {
-    if (!Array.isArray(record.answers) || record.answers.length === 0) {
+function createCourseStoredAnswerReview(
+    record,
+    currentLesson = null
+) {
+    if (
+        !record ||
+        !Array.isArray(record.answers) ||
+        record.answers.length === 0
+    ) {
         return '<p style="color:#888;font-size:13px;">この履歴には解答詳細が保存されていません。</p>';
     }
-    return `<details style="margin-top:14px;border:1px solid #cbd5e1;border-radius:8px;padding:12px;"><summary style="color:#2c3e50;font-weight:bold;cursor:pointer;">解答・正解・解説を確認する</summary>${record.passage ? `<details style="margin:16px 0;"><summary style="font-weight:bold;cursor:pointer;">受験時の英文を表示する</summary><div style="white-space:pre-wrap;font-family:Georgia,'Times New Roman',serif;font-size:16px;line-height:1.65;max-height:55vh;overflow-y:auto;padding:14px;background:#f8fafc;margin-top:10px;">${escapeCourseHtml(record.passage)}</div></details>` : ''}${record.answers.map((answer,index) => {
-        const color = answer.isCorrect === true ? '#27834e' : '#c0392b';
-        return `<div style="border:1px solid #dce1e5;border-left:4px solid ${color};border-radius:8px;padding:16px;margin-top:12px;"><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="color:#2c3e50;">Question ${index + 1}</strong><strong style="color:${color};">${answer.isCorrect === true ? '○ 正解' : '× 不正解'}</strong></div><div style="font-size:17px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0;">${escapeCourseHtml(answer.question || '')}</div>${Array.isArray(answer.options) ? answer.options.map(option => `<div style="padding:8px;border:1px solid #e2e8f0;border-radius:6px;margin:5px 0;color:${option.id === answer.correctAnswer ? '#27834e' : option.id === answer.userAnswer ? '#c0392b' : '#2c3e50'};background:${option.id === answer.correctAnswer ? '#e7f3e9' : option.id === answer.userAnswer ? '#fde8e7' : 'white'};">${escapeCourseHtml(option.text)}</div>`).join('') : ''}<div style="background:#f4f6f8;border-radius:6px;padding:12px;margin-top:12px;"><strong style="font-size:13px;">あなたの解答</strong><div style="color:${color};white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;">${escapeCourseHtml(answer.userAnswerText ?? '―')}</div></div><div style="background:#e7f3e9;border-radius:6px;padding:12px;margin-top:8px;"><strong style="font-size:13px;color:#27834e;">正解</strong><div style="color:#27834e;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.55;">${escapeCourseHtml(answer.correctAnswerText ?? '―')}</div></div><div style="margin-top:14px;"><strong>解説</strong><div style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;margin-top:6px;">${escapeCourseHtml(answer.explanation || '解説はありません。')}</div></div></div>`;
-    }).join('')}</details>`;
+    const isReading =
+        record.lessonType === 'reading' ||
+        (
+            !record.lessonType &&
+            (
+                Boolean(record.passage) ||
+                currentLesson?.lessonType === 'reading'
+            )
+        );
+    const isQuiz = record.mode === 'quiz';
+    const passage = String(record.passage ?? '');
+    const translation = String(
+        (
+            isQuiz
+                ? currentLesson?.quizTranslation
+                : currentLesson?.practiceTranslation
+        ) ?? ''
+    );
+    const currentPassage = String(
+        (
+            isQuiz
+                ? currentLesson?.quizPassage
+                : currentLesson?.practicePassage
+        ) ?? ''
+    );
+    const passageChanged =
+        Boolean(currentLesson) &&
+        Boolean(passage.trim()) &&
+        passage !== currentPassage;
+    const total = record.answers.length;
+    // ===== 保存済み解答カード =====
+    const answerCards = record.answers.map(
+        (answer, index) => {
+            const isCorrect =
+                answer.isCorrect === true;
+            const color = isCorrect
+                ? '#27834e'
+                : '#c0392b';
+            return `
+                <div
+                    class="csr-question-card"
+                    data-csr-question="${index}"
+                    ${isReading && index !== 0 ? 'hidden' : ''}
+                    style="
+                        border:1px solid #dce1e5;
+                        border-left:4px solid ${color};
+                        border-radius:8px;
+                        padding:16px;
+                        margin-top:${isReading ? '0' : '12px'};
+                        min-width:0;
+                        box-sizing:border-box;
+                        overflow-wrap:anywhere;
+                    "
+                >
+                    <div style="
+                        display:flex;
+                        justify-content:space-between;
+                        align-items:center;
+                        flex-wrap:wrap;
+                        gap:8px;
+                    ">
+                        <strong style="color:#2c3e50;">
+                            Question ${index + 1}
+                        </strong>
+                        <strong style="color:${color};">
+                            ${isCorrect ? '○ 正解' : '× 不正解'}
+                        </strong>
+                    </div>
+                    <div style="
+                        font-size:17px;
+                        line-height:1.65;
+                        white-space:pre-wrap;
+                        overflow-wrap:anywhere;
+                        margin:12px 0;
+                    ">${escapeCourseHtml(
+                        answer.question || ''
+                    )}</div>
+                    ${Array.isArray(answer.options)
+                        ? answer.options.map(option => {
+                            const correctOption =
+                                option.id === answer.correctAnswer;
+                            const wrongOption =
+                                !correctOption &&
+                                option.id === answer.userAnswer;
+                            return `
+                                <div style="
+                                    padding:8px;
+                                    border:1px solid #e2e8f0;
+                                    border-radius:6px;
+                                    margin:5px 0;
+                                    white-space:pre-wrap;
+                                    overflow-wrap:anywhere;
+                                    color:${
+                                        correctOption
+                                            ? '#27834e'
+                                            : wrongOption
+                                                ? '#c0392b'
+                                                : '#2c3e50'
+                                    };
+                                    background:${
+                                        correctOption
+                                            ? '#e7f3e9'
+                                            : wrongOption
+                                                ? '#fde8e7'
+                                                : 'white'
+                                    };
+                                ">${escapeCourseHtml(
+                                    option.text
+                                )}</div>
+                            `;
+                        }).join('')
+                        : ''
+                    }
+                    <div style="
+                        background:#f4f6f8;
+                        border-radius:6px;
+                        padding:12px;
+                        margin-top:12px;
+                    ">
+                        <strong style="font-size:13px;">
+                            あなたの解答
+                        </strong>
+                        <div style="
+                            color:${color};
+                            white-space:pre-wrap;
+                            overflow-wrap:anywhere;
+                            line-height:1.55;
+                        ">${escapeCourseHtml(
+                            answer.userAnswerText ?? '―'
+                        )}</div>
+                    </div>
+                    <div style="
+                        background:#e7f3e9;
+                        border-radius:6px;
+                        padding:12px;
+                        margin-top:8px;
+                    ">
+                        <strong style="
+                            font-size:13px;
+                            color:#27834e;
+                        ">
+                            正解
+                        </strong>
+                        <div style="
+                            color:#27834e;
+                            white-space:pre-wrap;
+                            overflow-wrap:anywhere;
+                            line-height:1.55;
+                        ">${escapeCourseHtml(
+                            answer.correctAnswerText ?? '―'
+                        )}</div>
+                    </div>
+                    <div style="margin-top:14px;">
+                        <strong>解説</strong>
+                        <div style="
+                            white-space:pre-wrap;
+                            overflow-wrap:anywhere;
+                            line-height:1.65;
+                            margin-top:6px;
+                        ">${escapeCourseHtml(
+                            answer.explanation ||
+                            '解説はありません。'
+                        )}</div>
+                    </div>
+                </div>
+            `;
+        }
+    ).join('');
+    // ===== 問題演習タイプ：従来どおり =====
+    if (!isReading) {
+        return `
+            <details style="
+                margin-top:14px;
+                border:1px solid #cbd5e1;
+                border-radius:8px;
+                padding:12px;
+            ">
+                <summary style="
+                    color:#2c3e50;
+                    font-weight:bold;
+                    cursor:pointer;
+                ">
+                    解答・正解・解説を確認する
+                </summary>
+                ${answerCards}
+            </details>
+        `;
+    }
+    // ===== 問題番号一覧 =====
+    const questionNumbers = record.answers.map(
+        (answer, index) => {
+            const isCorrect =
+                answer.isCorrect === true;
+            return `
+                <button
+                    type="button"
+                    class="csr-number-button ${
+                        isCorrect
+                            ? 'csr-correct'
+                            : 'csr-wrong'
+                    } ${index === 0 ? 'csr-selected' : ''}"
+                    data-csr-index="${index}"
+                    aria-pressed="${index === 0}"
+                    aria-label="問題${index + 1} ${
+                        isCorrect ? '正解' : '不正解'
+                    }"
+                >
+                    Q${index + 1}
+                    ${isCorrect ? '○' : '×'}
+                </button>
+            `;
+        }
+    ).join('');
+    // ===== 文章読解タイプの復習パネル =====
+    return `
+        <details class="csr-review" style="
+            margin-top:14px;
+            border:1px solid #cbd5e1;
+            border-radius:8px;
+            padding:12px;
+            box-sizing:border-box;
+        ">
+            <summary style="
+                color:#2c3e50;
+                font-weight:bold;
+                cursor:pointer;
+            ">
+                本文・日本語訳・解答・解説を確認する
+            </summary>
+            <div style="margin-top:16px;">
+                <h3 style="
+                    color:#2c3e50;
+                    font-size:16px;
+                    margin:0 0 12px;
+                ">
+                    問題番号
+                </h3>
+                <div class="csr-question-grid">
+                    ${questionNumbers}
+                </div>
+            </div>
+            <div class="csr-layout">
+                <div class="csr-pane csr-reading-pane">
+                    <div class="csr-passage-header">
+                        Reading Passage
+                    </div>
+                    <div class="csr-scroll">
+                        <div style="
+                            color:#777;
+                            font-size:12px;
+                            margin-bottom:12px;
+                        ">
+                            学習時に保存された英文
+                        </div>
+                        <div class="csr-passage-text">${escapeCourseHtml(
+                            passage.trim()
+                                ? passage
+                                : 'この履歴には英文本文が保存されていません。'
+                        )}</div>
+                    </div>
+                </div>
+                <div class="csr-pane csr-answer-pane">
+                    <div
+                        class="csr-tab-header"
+                        role="group"
+                        aria-label="復習内容の切り替え"
+                    >
+                        <button
+                            type="button"
+                            class="csr-tab-button csr-active"
+                            data-csr-tab="question"
+                            aria-pressed="true"
+                        >
+                            設問・解説
+                        </button>
+                        <button
+                            type="button"
+                            class="csr-tab-button"
+                            data-csr-tab="translation"
+                            aria-pressed="false"
+                        >
+                            日本語訳
+                        </button>
+                    </div>
+                    <div
+                        class="csr-scroll"
+                        data-csr-pane="question"
+                    >
+                        ${answerCards}
+                    </div>
+                    <div
+                        class="csr-scroll"
+                        data-csr-pane="translation"
+                        hidden
+                    >
+                        <h3 style="
+                            color:#0f766e;
+                            margin:0 0 10px;
+                            font-size:18px;
+                        ">
+                            日本語訳
+                        </h3>
+                        <p style="
+                            color:#777;
+                            font-size:12px;
+                            line-height:1.6;
+                            margin:0 0 12px;
+                        ">
+                            現在登録されている教材の日本語訳です。
+                        </p>
+                        ${passageChanged ? `
+                            <div style="
+                                background:#fff7df;
+                                border:1px solid #e4bd65;
+                                border-radius:6px;
+                                padding:10px;
+                                color:#856404;
+                                font-size:13px;
+                                line-height:1.6;
+                                margin-bottom:14px;
+                            ">
+                                学習時の英文と現在の教材の英文が異なります。
+                                日本語訳が学習時の英文と一致しない場合があります。
+                            </div>
+                        ` : ''}
+                        <hr style="
+                            border:none;
+                            border-top:1px solid #dce1e5;
+                            margin:0 0 16px;
+                        ">
+                        <div class="csr-translation-text">${escapeCourseHtml(
+                            translation.trim()
+                                ? translation
+                                : currentLesson
+                                    ? '日本語訳未登録'
+                                    : '現在の教材情報を取得できませんでした。'
+                        )}</div>
+                    </div>
+                    <div class="csr-navigation">
+                        <button
+                            type="button"
+                            class="csr-nav-button"
+                            data-csr-action="previous"
+                            disabled
+                        >
+                            ← 前の問題
+                        </button>
+                        <span class="csr-position">
+                            1 / ${total}
+                        </span>
+                        <button
+                            type="button"
+                            class="csr-nav-button"
+                            data-csr-action="next"
+                            ${total === 1 ? 'disabled' : ''}
+                        >
+                            次の問題 →
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </details>
+    `;
 }
 
+// ==========================================
+// 85. コース学習画面の日本語訳タブ初期化
+// ==========================================
+function initializeCourseTranslationTabs(session) {
+    if (
+        !session ||
+        coursePracticeSession !== session ||
+        session.lessonType !== 'reading' ||
+        !session.screen?.isConnected
+    ) {
+        return;
+    }
+    const questionTab = session.screen.querySelector(
+        '#btn-course-question-tab'
+    );
+    const translationTab = session.screen.querySelector(
+        '#btn-course-translation-tab'
+    );
+    const questionPane = session.screen.querySelector(
+        '#course-practice-question-pane'
+    );
+    const translationPane = session.screen.querySelector(
+        '#course-practice-translation-pane'
+    );
+    if (
+        !questionTab ||
+        !translationTab ||
+        !questionPane ||
+        !translationPane
+    ) {
+        return;
+    }
+    // ===== 初期状態 =====
+    session.activeStudyTab = 'question';
+    session.questionScrollTop = 0;
+    session.translationScrollTop = 0;
+    // ===== タブ切り替え処理 =====
+    const switchTab = (targetTab) => {
+        if (
+            coursePracticeSession !== session ||
+            !session.screen?.isConnected ||
+            currentUser?.role !== 'user' ||
+            currentUser.id !== session.userId
+        ) {
+            return;
+        }
+        if (!['question', 'translation'].includes(targetTab)) {
+            return;
+        }
+        if (
+            targetTab === 'translation' &&
+            translationTab.disabled
+        ) {
+            return;
+        }
+        if (session.activeStudyTab === targetTab) {
+            return;
+        }
+        // ===== 現在のスクロール位置を保存 =====
+        if (session.activeStudyTab === 'question') {
+            session.questionScrollTop = questionPane.scrollTop;
+        } else {
+            session.translationScrollTop = translationPane.scrollTop;
+        }
+        // ===== 表示内容を切り替える =====
+        const showTranslation = targetTab === 'translation';
+        questionPane.hidden = showTranslation;
+        translationPane.hidden = !showTranslation;
+        questionTab.classList.toggle(
+            'cp-tab-active',
+            !showTranslation
+        );
+        translationTab.classList.toggle(
+            'cp-tab-active',
+            showTranslation
+        );
+        questionTab.setAttribute(
+            'aria-pressed',
+            String(!showTranslation)
+        );
+        translationTab.setAttribute(
+            'aria-pressed',
+            String(showTranslation)
+        );
+        session.activeStudyTab = targetTab;
+        // ===== スクロール位置を復元 =====
+        if (showTranslation) {
+            translationPane.scrollTop =
+                session.translationScrollTop || 0;
+        } else {
+            questionPane.scrollTop =
+                session.questionScrollTop || 0;
+        }
+    };
+    // ===== 設問タブ =====
+    questionTab.addEventListener('click', () => {
+        switchTab('question');
+    });
+    // ===== 日本語訳タブ =====
+    translationTab.addEventListener('click', () => {
+        switchTab('translation');
+    });
+    // ===== 初期ロック状態の反映 =====
+    updateCourseTranslationAccess(session);
+}
 
+// ==========================================
+// 86. コース学習画面の日本語訳閲覧制御
+// ==========================================
+function updateCourseTranslationAccess(session) {
+    if (
+        !session ||
+        coursePracticeSession !== session ||
+        session.lessonType !== 'reading' ||
+        !session.screen?.isConnected ||
+        currentUser?.role !== 'user' ||
+        currentUser.id !== session.userId
+    ) {
+        return;
+    }
+    const translationTab = session.screen.querySelector(
+        '#btn-course-translation-tab'
+    );
+    const translationText = session.screen.querySelector(
+        '#course-practice-translation-text'
+    );
+    if (!translationTab || !translationText) {
+        return;
+    }
+    const total = session.questions.length;
+    // ===== 学習演習の解禁条件 =====
+    const practiceUnlocked =
+        session.mode === 'practice' &&
+        total > 0 &&
+        session.submitted === true &&
+        session.currentIndex === total - 1 &&
+        session.answers.length === total;
+    // ===== 確認テストの解禁条件 =====
+    const quizUnlocked =
+        session.mode === 'quiz' &&
+        session.finished === true &&
+        total > 0 &&
+        session.answers.length === total;
+    const canViewTranslation =
+        practiceUnlocked || quizUnlocked;
+    // ===== タブの有効・無効 =====
+    translationTab.disabled = !canViewTranslation;
+    if (canViewTranslation) {
+        translationTab.textContent = '日本語訳';
+        translationTab.title = '本文の日本語訳を確認する';
+        const translation = String(session.translation ?? '');
+        translationText.textContent = translation.trim()
+            ? translation
+            : '日本語訳未登録';
+    } else {
+        translationTab.textContent = '🔒 日本語訳';
+        translationTab.title = '全問の採点終了後に閲覧できます';
+        translationText.textContent = '';
+    }
+}
+
+// ==========================================
+// 87. 文章読解タイプの解答見直し画面
+// ==========================================
+function initializeCourseAnswerReviewLayout(
+    session,
+    targetIndex = null,
+    initialTab = 'question'
+) {
+    if (
+        !session ||
+        coursePracticeSession !== session ||
+        !session.finished ||
+        session.lessonType !== 'reading' ||
+        currentUser?.role !== 'user' ||
+        currentUser.id !== session.userId ||
+        !session.screen?.isConnected
+    ) {
+        return;
+    }
+    const screen = session.screen;
+    const reviewList = screen.querySelector(
+        '#course-answer-review-list'
+    );
+    if (!reviewList) return;
+    const questionCards = Array.from(
+        reviewList.children
+    ).filter(element =>
+        element.id.startsWith(
+            'course-review-question-'
+        )
+    );
+    const total = questionCards.length;
+    if (total === 0) return;
+
+    // ===== 初期表示する問題番号 =====
+    let currentIndex =
+        Number.isInteger(targetIndex) &&
+        targetIndex >= 0 &&
+        targetIndex < total
+            ? targetIndex
+            : 0;
+    let activeTab = 'question';
+    let questionScrollTop = 0;
+    let translationScrollTop = 0;
+
+    // ===== 既存の英文折りたたみカード =====
+    const oldPassageCard =
+        reviewList.previousElementSibling;
+
+    // ===== 専用CSS =====
+    const style = document.createElement('style');
+    style.textContent = `
+        #course-answer-review-screen .cr-layout {
+            display:grid;
+            grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+            gap:16px;
+            align-items:start;
+            margin-bottom:16px;
+        }
+        #course-answer-review-screen .cr-pane {
+            display:flex;
+            flex-direction:column;
+            height:65vh;
+            min-height:300px;
+            background:#fff;
+            border:1px solid #dce1e5;
+            border-radius:10px;
+            overflow:hidden;
+            box-sizing:border-box;
+            min-width:0;
+        }
+        #course-answer-review-screen .cr-passage-header {
+            background:#2c3e50;
+            color:white;
+            padding:15px 16px;
+            font-size:16px;
+            font-weight:bold;
+            flex-shrink:0;
+        }
+        #course-answer-review-screen .cr-tab-header {
+            display:flex;
+            flex-shrink:0;
+            background:#f4f6f8;
+            border-bottom:1px solid #dce1e5;
+        }
+        #course-answer-review-screen .cr-tab-button {
+            flex:1;
+            min-width:0;
+            margin:0;
+            padding:14px 8px;
+            border:none;
+            border-radius:0;
+            background:#f4f6f8;
+            color:#60758a;
+            font-size:15px;
+            font-weight:bold;
+            cursor:pointer;
+        }
+        #course-answer-review-screen .cr-tab-button:hover:not(.cr-active) {
+            background:#e7eef5;
+        }
+        #course-answer-review-screen .cr-tab-button.cr-active {
+            background:#2c3e50;
+            color:white;
+        }
+        #course-answer-review-screen #btn-cr-translation-tab.cr-active {
+            background:#0f766e;
+            color:white;
+        }
+        #course-answer-review-screen .cr-scroll {
+            flex:1;
+            min-height:0;
+            min-width:0;
+            padding:16px;
+            overflow-y:auto;
+            overscroll-behavior:contain;
+            box-sizing:border-box;
+        }
+        #course-answer-review-screen .cr-scroll[hidden],
+        #course-answer-review-screen .cr-question-card[hidden] {
+            display:none !important;
+        }
+        #course-answer-review-screen .cr-passage-text {
+            white-space:pre-wrap;
+            font-size:16px;
+            line-height:1.65;
+            color:#263442;
+            overflow-wrap:anywhere;
+            font-family:Georgia,'Times New Roman',serif;
+        }
+        #course-answer-review-screen .cr-translation-text {
+            white-space:pre-wrap;
+            font-size:15px;
+            line-height:1.8;
+            color:#263442;
+            overflow-wrap:anywhere;
+        }
+        #course-answer-review-screen .cr-question-grid {
+            display:flex;
+            flex-wrap:wrap;
+            gap:8px;
+        }
+        #course-answer-review-screen .cr-number-button {
+            min-width:58px;
+            padding:10px 12px;
+            border:2px solid transparent;
+            border-radius:8px;
+            font-size:14px;
+            font-weight:bold;
+            cursor:pointer;
+            box-sizing:border-box;
+        }
+        #course-answer-review-screen .cr-number-button.cr-correct {
+            background:#e7f3e9;
+            color:#27834e;
+        }
+        #course-answer-review-screen .cr-number-button.cr-wrong {
+            background:#fde8e7;
+            color:#c0392b;
+        }
+        #course-answer-review-screen .cr-number-button.cr-selected {
+            border-color:#2c3e50;
+            box-shadow:0 0 0 1px #2c3e50;
+        }
+        #course-answer-review-screen .cr-navigation {
+            display:flex;
+            align-items:center;
+            justify-content:space-between;
+            gap:8px;
+            padding:12px;
+            border-top:1px solid #dce1e5;
+            flex-shrink:0;
+        }
+        #course-answer-review-screen .cr-nav-button {
+            background:#f4f6f8;
+            color:#2c3e50;
+            border:1px solid #cbd5e1;
+            border-radius:6px;
+            padding:10px 12px;
+            font-size:14px;
+            font-weight:bold;
+            cursor:pointer;
+        }
+        #course-answer-review-screen .cr-nav-button:hover:not(:disabled) {
+            background:#e7eef5;
+        }
+        #course-answer-review-screen .cr-nav-button:disabled {
+            opacity:0.4;
+            cursor:not-allowed;
+        }
+        #course-answer-review-screen .cr-question-card {
+            box-shadow:none;
+            border-radius:8px;
+            box-sizing:border-box;
+            min-width:0;
+            overflow-wrap:anywhere;
+        }
+        @media(max-width:800px) {
+            #course-answer-review-screen .cr-layout {
+                grid-template-columns:minmax(0,1fr);
+            }
+            #course-answer-review-screen .cr-reading-pane {
+                height:38vh;
+                min-height:180px;
+            }
+            #course-answer-review-screen .cr-answer-pane {
+                height:65vh;
+                min-height:320px;
+            }
+        }
+    `;
+    screen.prepend(style);
+
+    // ===== 問題番号一覧 =====
+    const numberCard = document.createElement('div');
+    numberCard.className = 'card';
+    numberCard.innerHTML = `
+        <h3 style="
+            color:#2c3e50;
+            font-size:16px;
+            margin:0 0 12px;
+        ">問題番号</h3>
+        <div class="cr-question-grid">
+            ${questionCards.map((card, index) => {
+                const answer = session.answers[index];
+                const isCorrect =
+                    answer?.isCorrect === true;
+                return `
+                    <button
+                        type="button"
+                        class="cr-number-button ${
+                            isCorrect
+                                ? 'cr-correct'
+                                : 'cr-wrong'
+                        }"
+                        data-review-index="${index}"
+                        aria-pressed="false"
+                        aria-label="問題${index + 1} ${
+                            isCorrect ? '正解' : '不正解'
+                        }"
+                    >
+                        Q${index + 1}
+                        ${isCorrect ? '○' : '×'}
+                    </button>
+                `;
+            }).join('')}
+        </div>
+    `;
+    // ===== 左右2列の復習画面 =====
+    const layout = document.createElement('div');
+    layout.className = 'cr-layout';
+    layout.innerHTML = `
+        <div class="cr-pane cr-reading-pane">
+            <div class="cr-passage-header">
+                Reading Passage
+            </div>
+            <div class="cr-scroll">
+                <div style="
+                    color:#777;
+                    font-size:13px;
+                    margin-bottom:12px;
+                ">
+                    ${Number(
+                        session.wordCount || 0
+                    ).toLocaleString('ja-JP')} words
+                </div>
+                <div
+                    id="cr-passage-text"
+                    class="cr-passage-text"
+                ></div>
+            </div>
+        </div>
+        <div class="cr-pane cr-answer-pane">
+            <div
+                class="cr-tab-header"
+                role="group"
+                aria-label="復習内容の切り替え"
+            >
+                <button
+                    type="button"
+                    id="btn-cr-question-tab"
+                    class="cr-tab-button cr-active"
+                    aria-pressed="true"
+                    aria-controls="cr-question-pane"
+                >
+                    設問・解説
+                </button>
+                <button
+                    type="button"
+                    id="btn-cr-translation-tab"
+                    class="cr-tab-button"
+                    aria-pressed="false"
+                    aria-controls="cr-translation-pane"
+                >
+                    日本語訳
+                </button>
+            </div>
+            <div
+                id="cr-question-pane"
+                class="cr-scroll"
+            ></div>
+            <div
+                id="cr-translation-pane"
+                class="cr-scroll"
+                hidden
+            >
+                <h3 style="
+                    color:#0f766e;
+                    margin:0 0 14px;
+                    font-size:18px;
+                ">日本語訳</h3>
+                <hr style="
+                    border:none;
+                    border-top:1px solid #dce1e5;
+                    margin:0 0 16px;
+                ">
+                <div
+                    id="cr-translation-text"
+                    class="cr-translation-text"
+                ></div>
+            </div>
+            <div
+                id="cr-navigation"
+                class="cr-navigation"
+            >
+                <button
+                    type="button"
+                    id="btn-cr-previous"
+                    class="cr-nav-button"
+                >← 前の問題</button>
+                <span
+                    id="cr-current-position"
+                    style="
+                        color:#60758a;
+                        font-size:13px;
+                        font-weight:bold;
+                    "
+                ></span>
+                <button
+                    type="button"
+                    id="btn-cr-next"
+                    class="cr-nav-button"
+                >次の問題 →</button>
+            </div>
+        </div>
+    `;
+    // ===== 英文・日本語訳の設定 =====
+    layout.querySelector(
+        '#cr-passage-text'
+    ).textContent = String(
+        session.passage ?? ''
+    );
+    const translation = String(
+        session.translation ?? ''
+    );
+    layout.querySelector(
+        '#cr-translation-text'
+    ).textContent = translation.trim()
+        ? translation
+        : '日本語訳未登録';
+
+    // ===== 各要素の取得 =====
+    const questionPane = layout.querySelector(
+        '#cr-question-pane'
+    );
+    const translationPane = layout.querySelector(
+        '#cr-translation-pane'
+    );
+    const questionTab = layout.querySelector(
+        '#btn-cr-question-tab'
+    );
+    const translationTab = layout.querySelector(
+        '#btn-cr-translation-tab'
+    );
+    const previousButton = layout.querySelector(
+        '#btn-cr-previous'
+    );
+    const nextButton = layout.querySelector(
+        '#btn-cr-next'
+    );
+    const position = layout.querySelector(
+        '#cr-current-position'
+    );
+    const navigation = layout.querySelector(
+        '#cr-navigation'
+    );
+    const numberButtons = Array.from(
+        numberCard.querySelectorAll(
+            '.cr-number-button'
+        )
+    );
+    // ===== 既存の解答カードを移動 =====
+    questionCards.forEach(card => {
+        card.classList.add('cr-question-card');
+        card.style.margin = '0';
+        card.hidden = true;
+    });
+    // ===== 新しい画面を設置 =====
+    reviewList.before(numberCard);
+    reviewList.before(layout);
+    questionPane.appendChild(reviewList);
+    // ===== 古い英文折りたたみ表示を削除 =====
+    if (
+        oldPassageCard &&
+        oldPassageCard.querySelector('details')
+    ) {
+        oldPassageCard.remove();
+    }
+    // ===== 操作可能状態の確認 =====
+    const canOperate = () =>
+        coursePracticeSession === session &&
+        session.screen === screen &&
+        screen.isConnected &&
+        session.finished === true &&
+        currentUser?.role === 'user' &&
+        currentUser.id === session.userId;
+    // ===== タブ切り替え =====
+    const switchTab = targetTab => {
+        if (!canOperate()) return;
+        if (
+            targetTab !== 'question' &&
+            targetTab !== 'translation'
+        ) {
+            return;
+        }
+        if (activeTab === targetTab) return;
+        if (activeTab === 'question') {
+            questionScrollTop =
+                questionPane.scrollTop;
+        } else {
+            translationScrollTop =
+                translationPane.scrollTop;
+        }
+        const showTranslation =
+            targetTab === 'translation';
+        questionPane.hidden = showTranslation;
+        translationPane.hidden = !showTranslation;
+        navigation.style.display =
+            showTranslation ? 'none' : 'flex';
+        questionTab.classList.toggle(
+            'cr-active',
+            !showTranslation
+        );
+        translationTab.classList.toggle(
+            'cr-active',
+            showTranslation
+        );
+        questionTab.setAttribute(
+            'aria-pressed',
+            String(!showTranslation)
+        );
+        translationTab.setAttribute(
+            'aria-pressed',
+            String(showTranslation)
+        );
+        activeTab = targetTab;
+        if (showTranslation) {
+            translationPane.scrollTop =
+                translationScrollTop;
+        } else {
+            questionPane.scrollTop =
+                questionScrollTop;
+        }
+    };
+    // ===== 指定した問題を表示 =====
+    const showQuestion = index => {
+        if (!canOperate()) return;
+        if (
+            !Number.isInteger(index) ||
+            index < 0 ||
+            index >= total
+        ) {
+            return;
+        }
+        const changed = index !== currentIndex;
+        switchTab('question');
+        currentIndex = index;
+        questionCards.forEach((card, i) => {
+            card.hidden = i !== currentIndex;
+        });
+        numberButtons.forEach((button, i) => {
+            const selected = i === currentIndex;
+            button.classList.toggle(
+                'cr-selected',
+                selected
+            );
+            button.setAttribute(
+                'aria-pressed',
+                String(selected)
+            );
+        });
+        previousButton.disabled =
+            currentIndex === 0;
+        nextButton.disabled =
+            currentIndex === total - 1;
+        position.textContent =
+            `${currentIndex + 1} / ${total}`;
+        if (changed) {
+            questionScrollTop = 0;
+            questionPane.scrollTop = 0;
+        }
+    };
+    // ===== 問題番号ボタン =====
+    numberButtons.forEach(button => {
+        button.addEventListener('click', () => {
+            showQuestion(
+                Number(button.dataset.reviewIndex)
+            );
+        });
+    });
+    // ===== 前後の問題への移動 =====
+    previousButton.addEventListener('click', () => {
+        showQuestion(currentIndex - 1);
+    });
+    nextButton.addEventListener('click', () => {
+        showQuestion(currentIndex + 1);
+    });
+    // ===== タブのイベント登録 =====
+    questionTab.addEventListener('click', () => {
+        switchTab('question');
+    });
+    translationTab.addEventListener('click', () => {
+        switchTab('translation');
+    });
+    // ===== 初期表示 =====
+    showQuestion(currentIndex);
+    questionPane.scrollTop = 0;
+    translationPane.scrollTop = 0;
+    // ===== 初期タブの指定 =====
+    if (initialTab === 'translation') {
+        switchTab('translation');
+    }
+}
+
+// ==========================================
+// 88. 日本語訳閲覧ボタンのHTML生成
+// ==========================================
+function createCourseTranslationReviewButtonHtml(session) {
+    if (
+        !session ||
+        !session.finished ||
+        session.lessonType !== 'reading'
+    ) {
+        return '';
+    }
+    return `
+        <button
+            type="button"
+            id="btn-course-review-translation"
+            style="
+                display:flex;
+                align-items:center;
+                justify-content:center;
+                gap:8px;
+                width:100%;
+                background:#0f766e;
+                color:white;
+                border:none;
+                border-radius:8px;
+                padding:14px;
+                font-size:16px;
+                font-weight:bold;
+                margin-top:10px;
+                cursor:pointer;
+                box-sizing:border-box;
+                transition:background 0.2s;
+            "
+        >
+            <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+            >
+                <path d="M12 7v14"></path>
+                <path d="M3 18V5c3-1 6-1 9 2 3-3 6-3 9-2v13c-3-1-6-1-9 3-3-4-6-4-9-3z"></path>
+            </svg>
+            本文・日本語訳を確認する
+        </button>
+    `;
+}
+
+// ==========================================
+// 89. 日本語訳閲覧ボタンのイベント登録
+// ==========================================
+function bindCourseTranslationReviewButton(session) {
+    if (
+        !session ||
+        coursePracticeSession !== session ||
+        !session.finished ||
+        session.lessonType !== 'reading' ||
+        !session.screen?.isConnected ||
+        currentUser?.role !== 'user' ||
+        currentUser.id !== session.userId
+    ) {
+        return;
+    }
+    const screen = session.screen;
+    const button = screen.querySelector(
+        '#btn-course-review-translation'
+    );
+    if (!button) return;
+    // ===== ホバー時の色変更 =====
+    button.addEventListener('mouseenter', () => {
+        if (!button.disabled) {
+            button.style.background = '#115e59';
+        }
+    });
+    button.addEventListener('mouseleave', () => {
+        button.style.background = '#0f766e';
+    });
+    // ===== 日本語訳タブを直接開く =====
+    button.addEventListener('click', () => {
+        if (
+            coursePracticeSession !== session ||
+            session.screen !== screen ||
+            !screen.isConnected ||
+            !session.finished ||
+            session.saveStatus !== 'saved' ||
+            currentUser?.role !== 'user' ||
+            currentUser.id !== session.userId ||
+            button.disabled
+        ) {
+            return;
+        }
+        renderCourseAnswerReview(
+            null,
+            'translation'
+        );
+    });
+}
+
+// ==========================================
+// 90. 保存済み解答見直しパネルの初期化
+// ==========================================
+function initializeCourseStoredAnswerReviews(container) {
+    if (
+        !container ||
+        !container.isConnected ||
+        !currentUser
+    ) {
+        return;
+    }
+    const userId = currentUser.id;
+    const userRole = currentUser.role;
+    const reviews = Array.from(
+        container.querySelectorAll('.csr-review')
+    );
+    if (reviews.length === 0) return;
+    // ===== 履歴復習画面専用CSS =====
+    if (!container.querySelector(
+        'style[data-csr-style]'
+    )) {
+        const style = document.createElement('style');
+        style.setAttribute('data-csr-style', '');
+        style.textContent = `
+            .csr-review .csr-layout {
+                display:grid;
+                grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+                gap:16px;
+                align-items:start;
+                margin-top:16px;
+            }
+            .csr-review .csr-pane {
+                display:flex;
+                flex-direction:column;
+                height:65vh;
+                min-height:300px;
+                min-width:0;
+                background:#fff;
+                border:1px solid #dce1e5;
+                border-radius:10px;
+                overflow:hidden;
+                box-sizing:border-box;
+            }
+            .csr-review .csr-passage-header {
+                background:#2c3e50;
+                color:white;
+                padding:15px 16px;
+                font-size:16px;
+                font-weight:bold;
+                flex-shrink:0;
+            }
+            .csr-review .csr-scroll {
+                flex:1;
+                min-height:0;
+                min-width:0;
+                padding:16px;
+                overflow-y:auto;
+                overscroll-behavior:contain;
+                box-sizing:border-box;
+            }
+            .csr-review .csr-scroll[hidden],
+            .csr-review .csr-question-card[hidden],
+            .csr-review .csr-navigation[hidden] {
+                display:none !important;
+            }
+            .csr-review .csr-passage-text {
+                white-space:pre-wrap;
+                font-size:16px;
+                line-height:1.65;
+                color:#263442;
+                overflow-wrap:anywhere;
+                font-family:Georgia,'Times New Roman',serif;
+            }
+            .csr-review .csr-translation-text {
+                white-space:pre-wrap;
+                font-size:15px;
+                line-height:1.8;
+                color:#263442;
+                overflow-wrap:anywhere;
+            }
+            .csr-review .csr-tab-header {
+                display:flex;
+                flex-shrink:0;
+                background:#f4f6f8;
+                border-bottom:1px solid #dce1e5;
+            }
+            .csr-review .csr-tab-button {
+                flex:1;
+                min-width:0;
+                margin:0;
+                padding:14px 8px;
+                border:none;
+                border-radius:0;
+                background:#f4f6f8;
+                color:#60758a;
+                font-size:15px;
+                font-weight:bold;
+                cursor:pointer;
+            }
+            .csr-review .csr-tab-button:hover:not(.csr-active) {
+                background:#e7eef5;
+            }
+            .csr-review .csr-tab-button.csr-active {
+                background:#2c3e50;
+                color:white;
+            }
+            .csr-review .csr-tab-button[data-csr-tab="translation"].csr-active {
+                background:#0f766e;
+                color:white;
+            }
+            .csr-review .csr-question-grid {
+                display:flex;
+                flex-wrap:wrap;
+                gap:8px;
+            }
+            .csr-review .csr-number-button {
+                min-width:58px;
+                padding:10px 12px;
+                margin:0;
+                border:2px solid transparent;
+                border-radius:8px;
+                font-size:14px;
+                font-weight:bold;
+                cursor:pointer;
+                box-sizing:border-box;
+            }
+            .csr-review .csr-number-button.csr-correct {
+                background:#e7f3e9;
+                color:#27834e;
+            }
+            .csr-review .csr-number-button.csr-wrong {
+                background:#fde8e7;
+                color:#c0392b;
+            }
+            .csr-review .csr-number-button.csr-selected {
+                border-color:#2c3e50;
+                box-shadow:0 0 0 1px #2c3e50;
+            }
+            .csr-review .csr-navigation {
+                display:flex;
+                align-items:center;
+                justify-content:space-between;
+                gap:8px;
+                padding:12px;
+                border-top:1px solid #dce1e5;
+                flex-shrink:0;
+            }
+            .csr-review .csr-nav-button {
+                background:#f4f6f8;
+                color:#2c3e50;
+                border:1px solid #cbd5e1;
+                border-radius:6px;
+                padding:10px 12px;
+                margin:0;
+                font-size:14px;
+                font-weight:bold;
+                cursor:pointer;
+            }
+            .csr-review .csr-nav-button:hover:not(:disabled) {
+                background:#e7eef5;
+            }
+            .csr-review .csr-nav-button:disabled {
+                opacity:0.4;
+                cursor:not-allowed;
+            }
+            .csr-review .csr-position {
+                color:#60758a;
+                font-size:13px;
+                font-weight:bold;
+                white-space:nowrap;
+            }
+            @media(max-width:800px) {
+                .csr-review .csr-layout {
+                    grid-template-columns:minmax(0,1fr);
+                }
+                .csr-review .csr-reading-pane {
+                    height:38vh;
+                    min-height:180px;
+                }
+                .csr-review .csr-answer-pane {
+                    height:65vh;
+                    min-height:320px;
+                }
+            }
+        `;
+        container.prepend(style);
+    }
+    // ===== 履歴ごとに独立して初期化 =====
+    reviews.forEach(review => {
+        if (
+            review.dataset.csrInitialized === 'true'
+        ) {
+            return;
+        }
+        const questionCards = Array.from(
+            review.querySelectorAll(
+                '[data-csr-question]'
+            )
+        );
+        const numberButtons = Array.from(
+            review.querySelectorAll(
+                '[data-csr-index]'
+            )
+        );
+        const questionPane = review.querySelector(
+            '[data-csr-pane="question"]'
+        );
+        const translationPane = review.querySelector(
+            '[data-csr-pane="translation"]'
+        );
+        const questionTab = review.querySelector(
+            '[data-csr-tab="question"]'
+        );
+        const translationTab = review.querySelector(
+            '[data-csr-tab="translation"]'
+        );
+        const previousButton = review.querySelector(
+            '[data-csr-action="previous"]'
+        );
+        const nextButton = review.querySelector(
+            '[data-csr-action="next"]'
+        );
+        const navigation = review.querySelector(
+            '.csr-navigation'
+        );
+        const position = review.querySelector(
+            '.csr-position'
+        );
+        const total = questionCards.length;
+        if (
+            total === 0 ||
+            numberButtons.length !== total ||
+            !questionPane ||
+            !translationPane ||
+            !questionTab ||
+            !translationTab ||
+            !previousButton ||
+            !nextButton ||
+            !navigation ||
+            !position
+        ) {
+            return;
+        }
+        review.dataset.csrInitialized = 'true';
+        // ===== この履歴専用の状態 =====
+        let currentIndex = 0;
+        let activeTab = 'question';
+        let questionScrollTop = 0;
+        let translationScrollTop = 0;
+        const canOperate = () =>
+            container.isConnected &&
+            review.isConnected &&
+            container.contains(review) &&
+            currentUser?.id === userId &&
+            currentUser?.role === userRole;
+        // ===== タブの切り替え =====
+        const switchTab = targetTab => {
+            if (!canOperate()) return;
+            if (
+                targetTab !== 'question' &&
+                targetTab !== 'translation'
+            ) {
+                return;
+            }
+            if (activeTab === targetTab) return;
+            if (activeTab === 'question') {
+                questionScrollTop =
+                    questionPane.scrollTop;
+            } else {
+                translationScrollTop =
+                    translationPane.scrollTop;
+            }
+            const showTranslation =
+                targetTab === 'translation';
+            questionPane.hidden = showTranslation;
+            translationPane.hidden = !showTranslation;
+            navigation.hidden = showTranslation;
+            questionTab.classList.toggle(
+                'csr-active',
+                !showTranslation
+            );
+            translationTab.classList.toggle(
+                'csr-active',
+                showTranslation
+            );
+            questionTab.setAttribute(
+                'aria-pressed',
+                String(!showTranslation)
+            );
+            translationTab.setAttribute(
+                'aria-pressed',
+                String(showTranslation)
+            );
+            activeTab = targetTab;
+            if (showTranslation) {
+                translationPane.scrollTop =
+                    translationScrollTop;
+            } else {
+                questionPane.scrollTop =
+                    questionScrollTop;
+            }
+        };
+        // ===== 問題の切り替え =====
+        const showQuestion = index => {
+            if (!canOperate()) return;
+            if (
+                !Number.isInteger(index) ||
+                index < 0 ||
+                index >= total
+            ) {
+                return;
+            }
+            const changed =
+                currentIndex !== index;
+            switchTab('question');
+            currentIndex = index;
+            questionCards.forEach((card, i) => {
+                card.hidden = i !== currentIndex;
+            });
+            numberButtons.forEach((button, i) => {
+                const selected =
+                    i === currentIndex;
+                button.classList.toggle(
+                    'csr-selected',
+                    selected
+                );
+                button.setAttribute(
+                    'aria-pressed',
+                    String(selected)
+                );
+            });
+            previousButton.disabled =
+                currentIndex === 0;
+            nextButton.disabled =
+                currentIndex === total - 1;
+            position.textContent =
+                `${currentIndex + 1} / ${total}`;
+            if (changed) {
+                questionScrollTop = 0;
+                questionPane.scrollTop = 0;
+            }
+        };
+        // ===== 問題番号ボタン =====
+        numberButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                showQuestion(
+                    Number(button.dataset.csrIndex)
+                );
+            });
+        });
+        // ===== 前後の問題へ移動 =====
+        previousButton.addEventListener('click', () => {
+            showQuestion(currentIndex - 1);
+        });
+        nextButton.addEventListener('click', () => {
+            showQuestion(currentIndex + 1);
+        });
+        // ===== タブ切り替えボタン =====
+        questionTab.addEventListener('click', () => {
+            switchTab('question');
+        });
+        translationTab.addEventListener('click', () => {
+            switchTab('translation');
+        });
+        // ===== 初期表示 =====
+        showQuestion(0);
+    });
+}
 
 // ==========================================
 // アクティビティ作成　管理画面
@@ -26437,7 +27972,6 @@ window.addEventListener("beforeunload", function (event) {
 });
 
   </script>
-
 
 </body>
 </html>
